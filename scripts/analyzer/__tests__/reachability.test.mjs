@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
+import { Project } from 'ts-morph';
 import { buildFixtureRepo } from './fixtureRepo.mjs';
 import { loadProject } from '../project.mjs';
 import { gitDiff } from '../git.mjs';
@@ -37,5 +38,24 @@ describe('entry points + reachability', () => {
     expect(perChange[sig.id].impacted).toEqual(
       expect.arrayContaining(['src/routes/checkout.ts', 'src/jobs/retry.job.ts']),
     );
+  });
+
+  it('emits job entry points only for exported functions, not types or consts', () => {
+    // In-memory job file (jobs/ path => classifyKind 'job') exporting an
+    // interface, a const, and a function. Only the function is an entry point.
+    const project = new Project({ useInMemoryFileSystem: true });
+    project.createSourceFile(
+      '/jobs/nightly.ts',
+      [
+        'export interface Foo { a: number }',
+        'export const BAR = 5;',
+        'export async function realJob() {}',
+      ].join('\n') + '\n',
+    );
+
+    const graph = buildFileGraph(project, '');
+    const eps = findEntryPoints(project, '', graph.kinds, graph.idMap);
+
+    expect(eps.map((e) => e.label)).toEqual(['job:realJob']);
   });
 });

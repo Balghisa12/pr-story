@@ -27,11 +27,13 @@ export function findEntryPoints(project, repo, kinds, idMap) {
         }
       });
     } else if (kind === 'job') {
-      for (const [name] of sf.getExportedDeclarations()) {
+      for (const [name, decls] of sf.getExportedDeclarations()) {
+        if (!decls.some((d) => Node.isFunctionDeclaration(d))) continue;
         eps.push({ label: `job:${name}`, fileId, fnName: name });
       }
     } else if (kind === 'entry') {
-      for (const [name] of sf.getExportedDeclarations()) {
+      for (const [name, decls] of sf.getExportedDeclarations()) {
+        if (!decls.some((d) => Node.isFunctionDeclaration(d))) continue;
         eps.push({ label: `cli:${name}`, fileId, fnName: name });
       }
     }
