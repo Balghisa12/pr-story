@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Change, Changeset } from '../schema/types';
 import { css } from './theme';
+import { CausalSpine } from './components/CausalSpine';
 
 export function orderedChanges(changeset: Changeset): Change[] {
   const byId = new Map(changeset.changes.map((c) => [c.id, c]));
@@ -50,14 +51,11 @@ export function App({ changeset }: { changeset: Changeset }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [move]);
 
-  const current = ordered.find((c) => c.id === currentChangeId) ?? ordered[0];
-
   return (
     <div className="app" data-testid="app-root" data-current-change={currentChangeId}>
       <style>{css}</style>
       <div className="col" data-testid="spine">
-        {/* CausalSpine mounts here in Task 5 */}
-        <div className="mono">{current?.id} {current?.symbol}</div>
+        <CausalSpine changes={ordered} currentId={currentChangeId} onSelect={setCurrentChangeId} />
       </div>
       <div className="col" data-testid="code">
         {/* CodeView mounts here in Task 6; viewMode={viewMode} */}
