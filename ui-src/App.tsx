@@ -4,6 +4,7 @@ import { css } from './theme';
 import { CausalSpine } from './components/CausalSpine';
 import { CodeView } from './components/CodeView';
 import { Explanation } from './components/Explanation';
+import { FileDrawer } from './components/FileDrawer';
 import { MiniGraph } from './components/MiniGraph';
 
 export function fileIdByPath(changeset: Changeset, path: string): string | null {
@@ -92,7 +93,13 @@ export function App({ changeset }: { changeset: Changeset }) {
         />
       </div>
       {drawerFileId && (
-        <div data-testid="drawer">{/* FileDrawer mounts here in Task 9 */}</div>
+        <FileDrawer
+          changeset={changeset}
+          fileId={drawerFileId}
+          onSelectFile={setDrawerFileId}
+          onSelectChange={(id) => { setCurrentChangeId(id); setDrawerFileId(null); }}
+          onClose={() => setDrawerFileId(null)}
+        />
       )}
     </div>
   );
