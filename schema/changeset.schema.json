@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pr-walkthrough/changeset.schema.json",
+  "title": "Changeset",
+  "type": "object",
+  "required": ["pr", "graph", "files", "changes"],
+  "additionalProperties": false,
+  "$defs": {
+    "diffTag": { "enum": ["ctx", "add", "del"] },
+    "changeType": { "enum": ["primary", "derived", "inferred"] },
+    "whySource": { "enum": ["pr", "commit", "causal", "inferred"] },
+    "fileKind": { "enum": ["entry", "route", "job", "service", "db", "test", "migration"] },
+    "changeKind": { "enum": ["signature", "new", "callsite", "test", "migration", "refactor"] },
+    "edge": {
+      "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 2
+    },
+    "diffLine": {
+      "type": "object",
+      "required": ["t", "text"],
+      "additionalProperties": false,
+      "properties": {
+        "t": { "$ref": "#/$defs/diffTag" },
+        "text": { "type": "string" },
+        "n": { "type": ["integer", "null"] }
+      }
+    },
+    "callSite": {
+      "type": "object",
+      "required": ["where", "file", "snippet"],
+      "additionalProperties": false,
+      "properties": {
+        "where": { "type": "string" },
+        "file": { "type": "string" },
+        "snippet": { "type": "array", "items": { "$ref": "#/$defs/diffLine" } }
+      }
+    },
+    "touchedLine": {
+      "type": "object",
+      "required": ["range", "changeId", "note"],
+      "additionalProperties": false,
+      "properties": {
+        "range": { "type": "string" },
+        "changeId": { "type": "string" },
+        "note": { "type": "string" }
+      }
+    },
+    "graphNode": {
+      "type": "object",
+      "required": ["id", "label", "kind"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "label": { "type": "string" },
+        "kind": { "$ref": "#/$defs/fileKind" }
+      }
+    },
+    "fileModel": {
+      "type": "object",
+      "required": ["name", "path", "kind", "role", "lines", "calls", "calledBy", "changes", "reach"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "path": { "type": "string" },
+        "kind": { "$ref": "#/$defs/fileKind" },
+        "role": { "type": ["string", "null"] },
+        "lines": { "type": "array", "items": { "$ref": "#/$defs/touchedLine" } },
+        "calls": { "type": "array", "items": { "type": "string" } },
+        "calledBy": { "type": "array", "items": { "type": "string" } },
+        "changes": { "type": "array", "items": { "type": "string" } },
+        "reach": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "change": {
+      "type": "object",
+      "required": ["id", "symbol", "file", "kind", "type", "parent", "whySource", "why", "diff", "callSites", "impacted", "entryPoints", "relates", "focus", "nodes", "edges"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "symbol": { "type": "string" },
+        "file": { "type": "string" },
+        "kind": { "$ref": "#/$defs/changeKind" },
+        "type": { "$ref": "#/$defs/changeType" },
+        "parent": { "type": ["string", "null"] },
+        "whySource": { "oneOf": [{ "$ref": "#/$defs/whySource" }, { "type": "null" }] },
+        "why": { "type": ["string", "null"] },
+        "diff": { "type": "array", "items": { "$ref": "#/$defs/diffLine" } },
+        "callSites": { "type": "array", "items": { "$ref": "#/$defs/callSite" } },
+        "impacted": { "type": "array", "items": { "type": "string" } },
+        "entryPoints": { "type": "array", "items": { "type": "string" } },
+        "relates": { "type": "array", "items": { "type": "string" } },
+        "focus": { "type": "string" },
+        "nodes": { "type": "array", "items": { "type": "string" } },
+        "edges": { "type": "array", "items": { "$ref": "#/$defs/edge" } }
+      }
+    }
+  },
+  "properties": {
+    "pr": {
+      "type": "object",
+      "required": ["number", "title", "branch", "description"],
+      "additionalProperties": false,
+      "properties": {
+        "number": { "type": "integer" },
+        "title": { "type": "string" },
+        "branch": { "type": "string" },
+        "description": { "type": "string" }
+      }
+    },
+    "graph": {
+      "type": "object",
+      "required": ["nodes", "edges"],
+      "additionalProperties": false,
+      "properties": {
+        "nodes": { "type": "array", "items": { "$ref": "#/$defs/graphNode" } },
+        "edges": { "type": "array", "items": { "$ref": "#/$defs/edge" } }
+      }
+    },
+    "files": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/fileModel" }
+    },
+    "changes": { "type": "array", "items": { "$ref": "#/$defs/change" } }
+  }
+}
