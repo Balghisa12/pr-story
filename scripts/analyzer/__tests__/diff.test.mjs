@@ -29,4 +29,43 @@ describe('parseDiff', () => {
     const deleted = payment.hunks.flatMap((h) => h.lines).filter((l) => l.t === 'del');
     expect(deleted.every((l) => l.n === null)).toBe(true);
   });
+
+  it('keeps binary files and does not treat +++/--- hunk content as headers', () => {
+    // Hand-constructed diff string (not the fixture): a binary file with no
+    // hunks, plus a normal file whose hunk adds "++ example" and deletes
+    // "-- example" (raw lines "+++ example" / "--- example").
+    const raw = [
+      'diff --git a/img.png b/img.png',
+      'index 0000000..1111111 100644',
+      'Binary files a/img.png and b/img.png differ',
+      'diff --git a/src/real.ts b/src/real.ts',
+      'index 2222222..3333333 100644',
+      '--- a/src/real.ts',
+      '+++ b/src/real.ts',
+      '@@ -1,2 +1,2 @@',
+      ' context line',
+      '--- example',
+      '+++ example',
+    ].join('\n');
+
+    const files = parseDiff(raw);
+    const byPath = Object.fromEntries(files.map((f) => [f.path, f]));
+
+    // Binary file survives the final filter and keeps its header-seeded path.
+    expect(byPath['img.png']).toBeDefined();
+    expect(byPath['img.png'].path).toBe('img.png');
+
+    // Normal file path was not corrupted by the "+++ example" content line.
+    const real = byPath['src/real.ts'];
+    expect(real).toBeDefined();
+    expect(real.path).toBe('src/real.ts');
+
+    const lines = real.hunks.flatMap((h) => h.lines);
+    const added = lines.filter((l) => l.t === 'add');
+    const deleted = lines.filter((l) => l.t === 'del');
+    // "+++ example" is an add whose content is "++ example", not a header.
+    expect(added.some((l) => l.text === '++ example')).toBe(true);
+    // "--- example" is a del whose content is "-- example", not a header.
+    expect(deleted.some((l) => l.text === '-- example')).toBe(true);
+  });
 });
