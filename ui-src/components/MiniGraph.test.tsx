@@ -28,6 +28,16 @@ describe('MiniGraph', () => {
     expect(screen.getByTestId('node-payment')).toHaveAttribute('data-dim', 'false');
   });
 
+  it('highlights an edge even when given in reversed endpoint order', () => {
+    render(
+      <MiniGraph graph={sampleChangeset.graph} focus="payment" highlightNodes={[]}
+        // graph.edges lists ['checkout','payment']; pass it reversed.
+        highlightEdges={[['payment', 'checkout']]} onSelectFile={() => {}} />,
+    );
+    expect(screen.getByTestId('edge-checkout-payment')).toHaveAttribute('data-hot', 'true');
+    expect(screen.getByTestId('edge-tests-payment')).toHaveAttribute('data-hot', 'false');
+  });
+
   it('calls onSelectFile when a node is clicked', async () => {
     const onSelectFile = vi.fn();
     render(

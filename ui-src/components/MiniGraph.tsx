@@ -8,6 +8,11 @@ function edgeKey(e: Edge) {
   return `${e[0]}->${e[1]}`;
 }
 
+// Order-independent key for matching highlighted edges regardless of endpoint order.
+function normKey(e: Edge) {
+  return [e[0], e[1]].slice().sort().join('--');
+}
+
 export function MiniGraph({
   graph,
   focus,
@@ -23,7 +28,7 @@ export function MiniGraph({
 }) {
   const { positions } = layoutGraph(graph, focus, W, H);
   const hotNodes = new Set(highlightNodes);
-  const hotEdges = new Set(highlightEdges.map(edgeKey));
+  const hotEdges = new Set(highlightEdges.map(normKey));
 
   return (
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="change blast radius">
@@ -31,9 +36,11 @@ export function MiniGraph({
         const a = positions[e[0]];
         const b = positions[e[1]];
         if (!a || !b) return null;
-        const hot = hotEdges.has(edgeKey(e));
+        const hot = hotEdges.has(normKey(e));
         return (
-          <line key={edgeKey(e)} x1={a.x} y1={a.y} x2={b.x} y2={b.y}
+          <line key={edgeKey(e)} data-testid={`edge-${e[0]}-${e[1]}`}
+            data-hot={hot ? 'true' : 'false'}
+            x1={a.x} y1={a.y} x2={b.x} y2={b.y}
             stroke={hot ? 'var(--cyan)' : 'var(--line)'} strokeWidth={hot ? 2 : 1}
             opacity={hot ? 1 : 0.4} />
         );

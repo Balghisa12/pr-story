@@ -28,4 +28,41 @@ describe('layoutGraph', () => {
       expect(positions[id].x).toBeGreaterThanOrEqual(focusX);
     }
   });
+
+  it('handles a single-node graph without NaN and within bounds', () => {
+    const graph = { nodes: [{ id: 'solo', label: 'solo.ts', kind: 'service' as const }], edges: [] };
+    const { positions } = layoutGraph(graph, 'solo', 320, 200);
+    const p = positions['solo'];
+    expect(p).toBeDefined();
+    expect(Number.isFinite(p.x)).toBe(true);
+    expect(Number.isFinite(p.y)).toBe(true);
+    expect(p.x).toBeGreaterThanOrEqual(0);
+    expect(p.x).toBeLessThanOrEqual(320);
+    expect(p.y).toBeGreaterThanOrEqual(0);
+    expect(p.y).toBeLessThanOrEqual(200);
+  });
+
+  it('positions a node disconnected from the focus within bounds', () => {
+    const graph = {
+      nodes: [
+        { id: 'a', label: 'a.ts', kind: 'service' as const },
+        { id: 'b', label: 'b.ts', kind: 'service' as const },
+        { id: 'island', label: 'island.ts', kind: 'service' as const },
+      ],
+      edges: [['a', 'b'] as [string, string]],
+    };
+    const { positions } = layoutGraph(graph, 'a', 320, 200);
+    for (const node of graph.nodes) {
+      const p = positions[node.id];
+      expect(p).toBeDefined();
+      expect(Number.isFinite(p.x)).toBe(true);
+      expect(Number.isFinite(p.y)).toBe(true);
+      expect(p.x).toBeGreaterThanOrEqual(0);
+      expect(p.x).toBeLessThanOrEqual(320);
+      expect(p.y).toBeGreaterThanOrEqual(0);
+      expect(p.y).toBeLessThanOrEqual(200);
+    }
+    // The disconnected node is bucketed at the deepest level + 1 (rightmost).
+    expect(positions['island'].x).toBeGreaterThanOrEqual(positions['b'].x);
+  });
 });

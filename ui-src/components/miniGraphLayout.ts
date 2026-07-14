@@ -44,7 +44,7 @@ export function layoutGraph(graph: Graph, focus: string, width: number, height: 
   const positions: Record<string, { x: number; y: number }> = {};
   const cols = Math.max(1, maxLevel);
   for (const [l, ids] of byLevel) {
-    const x = pad + (cols === 0 ? 0 : (l / cols) * (width - 2 * pad));
+    const x = pad + (l / cols) * (width - 2 * pad);
     ids.forEach((id, i) => {
       const rows = ids.length;
       const y = rows === 1 ? height / 2 : pad + (i / (rows - 1)) * (height - 2 * pad);
