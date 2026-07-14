@@ -1,0 +1,65 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { gitDiff, currentBranch, runGit } from './analyzer/git.mjs';
+import { parseDiff } from './analyzer/diff.mjs';
+import { loadProject } from './analyzer/project.mjs';
+import { buildFileGraph } from './analyzer/fileGraph.mjs';
+import { extractChangeUnits } from './analyzer/changeUnits.mjs';
+import { assignCausality } from './analyzer/causal.mjs';
+import { findEntryPoints } from './analyzer/entryPoints.mjs';
+import { computeReachability } from './analyzer/reachability.mjs';
+import { headProvenance, applyCommitProvenance } from './analyzer/provenance.mjs';
+import { assembleChangeset } from './analyzer/assemble.mjs';
+
+function defaultBase(repo, head) {
+  for (const b of ['origin/main', 'main', 'origin/master', 'master']) {
+    try { return runGit(repo, ['merge-base', b, head]).trim(); } catch { /* try next */ }
+  }
+  return runGit(repo, ['rev-parse', `${head}~1`]).trim();
+}
+
+export function runAnalyzer({ repo, base, head = 'HEAD', out, write = true, prNumber = 0 }) {
+  const resolvedHead = runGit(repo, ['rev-parse', '--short', head]).trim();
+  const resolvedBase = (base ? runGit(repo, ['rev-parse', '--short', base]) : defaultBase(repo, resolvedHead)).trim();
+
+  const fileDiffs = parseDiff(gitDiff(repo, resolvedBase, resolvedHead));
+  const project = loadProject(repo);
+  const graph = buildFileGraph(project, repo);
+  const units = extractChangeUnits(fileDiffs, project, repo);
+  const changes = assignCausality(units, project, repo);
+  const entryPoints = findEntryPoints(project, repo, graph.kinds, graph.idMap);
+  const reach = computeReachability(changes, project, repo, graph, entryPoints);
+
+  const prov = headProvenance(repo, resolvedHead);
+  applyCommitProvenance(changes.filter((c) => c.type === 'primary'), prov);
+
+  const prMeta = {
+    number: prNumber,
+    title: prov.subject || 'Untitled change',
+    branch: currentBranch(repo),
+    description: prov.body || '',
+  };
+
+  const changeset = assembleChangeset({ repo, base: resolvedBase, head: resolvedHead, fileDiffs, project, graph, changes, reach, entryPoints, prMeta });
+
+  if (write) {
+    const target = out ?? join(repo, 'changeset.json');
+    writeFileSync(target, JSON.stringify(changeset, null, 2) + '\n');
+    return { changeset, out: target };
+  }
+  return changeset;
+}
+
+function parseArgs(argv) {
+  const args = {};
+  for (let i = 0; i < argv.length; i += 2) args[argv[i].replace(/^--/, '')] = argv[i + 1];
+  return args;
+}
+
+// CLI entry (only when run directly, not when imported by tests)
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const a = parseArgs(process.argv.slice(2));
+  if (!a.repo) { console.error('usage: node scripts/analyze.mjs --repo <path> [--base ref] [--head ref] [--out file] [--pr n]'); process.exit(1); }
+  const { out } = runAnalyzer({ repo: a.repo, base: a.base, head: a.head ?? 'HEAD', out: a.out, prNumber: Number(a.pr ?? 0), write: true });
+  console.log(`wrote ${out}`);
+}

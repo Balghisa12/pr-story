@@ -1,0 +1,794 @@
+{
+  "pr": {
+    "number": 0,
+    "title": "feat: make checkout charges idempotent on retry",
+    "branch": "main",
+    "description": "Retried checkout re-ran the charge; processPayment now dedups on idempotencyKey."
+  },
+  "graph": {
+    "nodes": [
+      {
+        "id": "checkout",
+        "label": "checkout.ts",
+        "kind": "route"
+      },
+      {
+        "id": "payment",
+        "label": "payment.ts",
+        "kind": "service"
+      },
+      {
+        "id": "paymentTest",
+        "label": "payment.test.ts",
+        "kind": "test"
+      },
+      {
+        "id": "paymentsRepo",
+        "label": "payments.repo.ts",
+        "kind": "db"
+      },
+      {
+        "id": "retryJob",
+        "label": "retry.job.ts",
+        "kind": "job"
+      },
+      {
+        "id": "router",
+        "label": "router.ts",
+        "kind": "route"
+      }
+    ],
+    "edges": [
+      [
+        "paymentTest",
+        "payment"
+      ],
+      [
+        "retryJob",
+        "payment"
+      ],
+      [
+        "checkout",
+        "payment"
+      ],
+      [
+        "checkout",
+        "router"
+      ],
+      [
+        "payment",
+        "paymentsRepo"
+      ]
+    ]
+  },
+  "files": {
+    "payment": {
+      "name": "payment.ts",
+      "path": "src/services/payment.ts",
+      "kind": "service",
+      "role": null,
+      "lines": [
+        {
+          "range": "5-5",
+          "changeId": "C3",
+          "note": "seen"
+        },
+        {
+          "range": "6-11",
+          "changeId": "C4",
+          "note": "processPayment()"
+        }
+      ],
+      "calls": [
+        "paymentsRepo"
+      ],
+      "calledBy": [
+        "paymentTest",
+        "retryJob",
+        "checkout"
+      ],
+      "changes": [
+        "C3",
+        "C4"
+      ],
+      "reach": []
+    },
+    "retryJob": {
+      "name": "retry.job.ts",
+      "path": "src/jobs/retry.job.ts",
+      "kind": "job",
+      "role": null,
+      "lines": [
+        {
+          "range": "4-4",
+          "changeId": "C1",
+          "note": "retryCharge()"
+        }
+      ],
+      "calls": [
+        "payment"
+      ],
+      "calledBy": [],
+      "changes": [
+        "C1"
+      ],
+      "reach": [
+        "retryJob",
+        "payment"
+      ]
+    },
+    "checkout": {
+      "name": "checkout.ts",
+      "path": "src/routes/checkout.ts",
+      "kind": "route",
+      "role": null,
+      "lines": [
+        {
+          "range": "5-5",
+          "changeId": "C2",
+          "note": "checkoutHandler()"
+        }
+      ],
+      "calls": [
+        "payment",
+        "router"
+      ],
+      "calledBy": [],
+      "changes": [
+        "C2"
+      ],
+      "reach": [
+        "checkout",
+        "payment",
+        "router"
+      ]
+    },
+    "paymentTest": {
+      "name": "payment.test.ts",
+      "path": "test/payment.test.ts",
+      "kind": "test",
+      "role": null,
+      "lines": [
+        {
+          "range": "5-6",
+          "changeId": "C5",
+          "note": "chargesOnce()"
+        },
+        {
+          "range": "7-11",
+          "changeId": "C6",
+          "note": "dedupsRepeatedCharges()"
+        },
+        {
+          "range": "9-9",
+          "changeId": "C7",
+          "note": "order"
+        }
+      ],
+      "calls": [
+        "payment"
+      ],
+      "calledBy": [],
+      "changes": [
+        "C5",
+        "C6",
+        "C7"
+      ],
+      "reach": []
+    },
+    "paymentsRepo": {
+      "name": "payments.repo.ts",
+      "path": "src/db/payments.repo.ts",
+      "kind": "db",
+      "role": null,
+      "lines": [],
+      "calls": [],
+      "calledBy": [
+        "payment"
+      ],
+      "changes": [],
+      "reach": []
+    },
+    "router": {
+      "name": "router.ts",
+      "path": "src/routes/router.ts",
+      "kind": "route",
+      "role": null,
+      "lines": [],
+      "calls": [],
+      "calledBy": [
+        "checkout"
+      ],
+      "changes": [],
+      "reach": []
+    }
+  },
+  "changes": [
+    {
+      "id": "C3",
+      "symbol": "seen",
+      "file": "src/services/payment.ts",
+      "kind": "new",
+      "type": "primary",
+      "parent": null,
+      "whySource": "commit",
+      "why": "feat: make checkout charges idempotent on retry",
+      "diff": [
+        {
+          "t": "ctx",
+          "text": "",
+          "n": 2
+        },
+        {
+          "t": "ctx",
+          "text": "export interface Order { id: string; amount: number; }",
+          "n": 3
+        },
+        {
+          "t": "ctx",
+          "text": "",
+          "n": 4
+        },
+        {
+          "t": "del",
+          "text": "export async function processPayment(order: Order): Promise<Charge> {",
+          "n": null
+        },
+        {
+          "t": "add",
+          "text": "const seen = new Set<string>();",
+          "n": 5
+        },
+        {
+          "t": "add",
+          "text": "",
+          "n": 6
+        },
+        {
+          "t": "add",
+          "text": "export async function processPayment(order: Order, idempotencyKey: string): Promise<Charge> {",
+          "n": 7
+        },
+        {
+          "t": "add",
+          "text": "  if (seen.has(idempotencyKey)) {",
+          "n": 8
+        },
+        {
+          "t": "add",
+          "text": "    return saveCharge(order.id, 0);",
+          "n": 9
+        },
+        {
+          "t": "add",
+          "text": "  }",
+          "n": 10
+        },
+        {
+          "t": "add",
+          "text": "  seen.add(idempotencyKey);",
+          "n": 11
+        },
+        {
+          "t": "ctx",
+          "text": "  return saveCharge(order.id, order.amount);",
+          "n": 12
+        },
+        {
+          "t": "ctx",
+          "text": "}",
+          "n": 13
+        }
+      ],
+      "callSites": [],
+      "impacted": [],
+      "entryPoints": [
+        "POST /checkout",
+        "job:retryCharge"
+      ],
+      "relates": [
+        "C4"
+      ],
+      "focus": "payment",
+      "nodes": [
+        "payment"
+      ],
+      "edges": []
+    },
+    {
+      "id": "C4",
+      "symbol": "processPayment()",
+      "file": "src/services/payment.ts",
+      "kind": "signature",
+      "type": "primary",
+      "parent": null,
+      "whySource": "commit",
+      "why": "feat: make checkout charges idempotent on retry",
+      "diff": [
+        {
+          "t": "ctx",
+          "text": "",
+          "n": 2
+        },
+        {
+          "t": "ctx",
+          "text": "export interface Order { id: string; amount: number; }",
+          "n": 3
+        },
+        {
+          "t": "ctx",
+          "text": "",
+          "n": 4
+        },
+        {
+          "t": "del",
+          "text": "export async function processPayment(order: Order): Promise<Charge> {",
+          "n": null
+        },
+        {
+          "t": "add",
+          "text": "const seen = new Set<string>();",
+          "n": 5
+        },
+        {
+          "t": "add",
+          "text": "",
+          "n": 6
+        },
+        {
+          "t": "add",
+          "text": "export async function processPayment(order: Order, idempotencyKey: string): Promise<Charge> {",
+          "n": 7
+        },
+        {
+          "t": "add",
+          "text": "  if (seen.has(idempotencyKey)) {",
+          "n": 8
+        },
+        {
+          "t": "add",
+          "text": "    return saveCharge(order.id, 0);",
+          "n": 9
+        },
+        {
+          "t": "add",
+          "text": "  }",
+          "n": 10
+        },
+        {
+          "t": "add",
+          "text": "  seen.add(idempotencyKey);",
+          "n": 11
+        },
+        {
+          "t": "ctx",
+          "text": "  return saveCharge(order.id, order.amount);",
+          "n": 12
+        },
+        {
+          "t": "ctx",
+          "text": "}",
+          "n": 13
+        }
+      ],
+      "callSites": [],
+      "impacted": [
+        "src/jobs/retry.job.ts",
+        "src/routes/checkout.ts",
+        "test/payment.test.ts"
+      ],
+      "entryPoints": [
+        "POST /checkout",
+        "job:retryCharge"
+      ],
+      "relates": [
+        "C1",
+        "C2",
+        "C3"
+      ],
+      "focus": "payment",
+      "nodes": [
+        "payment",
+        "retryJob",
+        "checkout",
+        "paymentTest"
+      ],
+      "edges": [
+        [
+          "paymentTest",
+          "payment"
+        ],
+        [
+          "retryJob",
+          "payment"
+        ],
+        [
+          "checkout",
+          "payment"
+        ]
+      ]
+    },
+    {
+      "id": "C1",
+      "symbol": "retryCharge()",
+      "file": "src/jobs/retry.job.ts",
+      "kind": "callsite",
+      "type": "derived",
+      "parent": "C4",
+      "whySource": "causal",
+      "why": "Updated because processPayment() (C4) changed its signature.",
+      "diff": [
+        {
+          "t": "ctx",
+          "text": "import { processPayment, Order } from '../services/payment';",
+          "n": 1
+        },
+        {
+          "t": "ctx",
+          "text": "",
+          "n": 2
+        },
+        {
+          "t": "ctx",
+          "text": "export async function retryCharge(order: Order) {",
+          "n": 3
+        },
+        {
+          "t": "del",
+          "text": "  return processPayment(order);",
+          "n": null
+        },
+        {
+          "t": "add",
+          "text": "  return processPayment(order, order.id);",
+          "n": 4
+        },
+        {
+          "t": "ctx",
+          "text": "}",
+          "n": 5
+        }
+      ],
+      "callSites": [],
+      "impacted": [],
+      "entryPoints": [],
+      "relates": [
+        "C2",
+        "C4"
+      ],
+      "focus": "retryJob",
+      "nodes": [
+        "retryJob",
+        "payment"
+      ],
+      "edges": [
+        [
+          "retryJob",
+          "payment"
+        ]
+      ]
+    },
+    {
+      "id": "C2",
+      "symbol": "checkoutHandler()",
+      "file": "src/routes/checkout.ts",
+      "kind": "callsite",
+      "type": "derived",
+      "parent": "C4",
+      "whySource": "causal",
+      "why": "Updated because processPayment() (C4) changed its signature.",
+      "diff": [
+        {
+          "t": "ctx",
+          "text": "import { router } from './router';",
+          "n": 2
+        },
+        {
+          "t": "ctx",
+          "text": "",
+          "n": 3
+        },
+        {
+          "t": "ctx",
+          "text": "export async function checkoutHandler(order: Order) {",
+          "n": 4
+        },
+        {
+          "t": "del",
+          "text": "  return processPayment(order);",
+          "n": null
+        },
+        {
+          "t": "add",
+          "text": "  return processPayment(order, 'idem-' + order.id);",
+          "n": 5
+        },
+        {
+          "t": "ctx",
+          "text": "}",
+          "n": 6
+        },
+        {
+          "t": "ctx",
+          "text": "",
+          "n": 7
+        },
+        {
+          "t": "ctx",
+          "text": "router.post('/checkout', checkoutHandler);",
+          "n": 8
+        }
+      ],
+      "callSites": [],
+      "impacted": [],
+      "entryPoints": [],
+      "relates": [
+        "C1",
+        "C4"
+      ],
+      "focus": "checkout",
+      "nodes": [
+        "checkout",
+        "payment"
+      ],
+      "edges": [
+        [
+          "checkout",
+          "payment"
+        ]
+      ]
+    },
+    {
+      "id": "C5",
+      "symbol": "chargesOnce()",
+      "file": "test/payment.test.ts",
+      "kind": "test",
+      "type": "inferred",
+      "parent": null,
+      "whySource": "inferred",
+      "why": null,
+      "diff": [
+        {
+          "t": "ctx",
+          "text": "",
+          "n": 2
+        },
+        {
+          "t": "ctx",
+          "text": "export async function chargesOnce() {",
+          "n": 3
+        },
+        {
+          "t": "ctx",
+          "text": "  const order = { id: 'a', amount: 10 };",
+          "n": 4
+        },
+        {
+          "t": "del",
+          "text": "  return processPayment(order);",
+          "n": null
+        },
+        {
+          "t": "add",
+          "text": "  return processPayment(order, 'k');",
+          "n": 5
+        },
+        {
+          "t": "add",
+          "text": "}",
+          "n": 6
+        },
+        {
+          "t": "add",
+          "text": "",
+          "n": 7
+        },
+        {
+          "t": "add",
+          "text": "export async function dedupsRepeatedCharges() {",
+          "n": 8
+        },
+        {
+          "t": "add",
+          "text": "  const order = { id: 'b', amount: 20 };",
+          "n": 9
+        },
+        {
+          "t": "add",
+          "text": "  await processPayment(order, 'dup');",
+          "n": 10
+        },
+        {
+          "t": "add",
+          "text": "  return processPayment(order, 'dup');",
+          "n": 11
+        },
+        {
+          "t": "ctx",
+          "text": "}",
+          "n": 12
+        }
+      ],
+      "callSites": [],
+      "impacted": [],
+      "entryPoints": [],
+      "relates": [
+        "C6",
+        "C7"
+      ],
+      "focus": "paymentTest",
+      "nodes": [
+        "paymentTest"
+      ],
+      "edges": []
+    },
+    {
+      "id": "C6",
+      "symbol": "dedupsRepeatedCharges()",
+      "file": "test/payment.test.ts",
+      "kind": "test",
+      "type": "inferred",
+      "parent": null,
+      "whySource": "inferred",
+      "why": null,
+      "diff": [
+        {
+          "t": "ctx",
+          "text": "",
+          "n": 2
+        },
+        {
+          "t": "ctx",
+          "text": "export async function chargesOnce() {",
+          "n": 3
+        },
+        {
+          "t": "ctx",
+          "text": "  const order = { id: 'a', amount: 10 };",
+          "n": 4
+        },
+        {
+          "t": "del",
+          "text": "  return processPayment(order);",
+          "n": null
+        },
+        {
+          "t": "add",
+          "text": "  return processPayment(order, 'k');",
+          "n": 5
+        },
+        {
+          "t": "add",
+          "text": "}",
+          "n": 6
+        },
+        {
+          "t": "add",
+          "text": "",
+          "n": 7
+        },
+        {
+          "t": "add",
+          "text": "export async function dedupsRepeatedCharges() {",
+          "n": 8
+        },
+        {
+          "t": "add",
+          "text": "  const order = { id: 'b', amount: 20 };",
+          "n": 9
+        },
+        {
+          "t": "add",
+          "text": "  await processPayment(order, 'dup');",
+          "n": 10
+        },
+        {
+          "t": "add",
+          "text": "  return processPayment(order, 'dup');",
+          "n": 11
+        },
+        {
+          "t": "ctx",
+          "text": "}",
+          "n": 12
+        }
+      ],
+      "callSites": [],
+      "impacted": [],
+      "entryPoints": [],
+      "relates": [
+        "C5",
+        "C7"
+      ],
+      "focus": "paymentTest",
+      "nodes": [
+        "paymentTest"
+      ],
+      "edges": []
+    },
+    {
+      "id": "C7",
+      "symbol": "order",
+      "file": "test/payment.test.ts",
+      "kind": "test",
+      "type": "inferred",
+      "parent": null,
+      "whySource": "inferred",
+      "why": null,
+      "diff": [
+        {
+          "t": "ctx",
+          "text": "",
+          "n": 2
+        },
+        {
+          "t": "ctx",
+          "text": "export async function chargesOnce() {",
+          "n": 3
+        },
+        {
+          "t": "ctx",
+          "text": "  const order = { id: 'a', amount: 10 };",
+          "n": 4
+        },
+        {
+          "t": "del",
+          "text": "  return processPayment(order);",
+          "n": null
+        },
+        {
+          "t": "add",
+          "text": "  return processPayment(order, 'k');",
+          "n": 5
+        },
+        {
+          "t": "add",
+          "text": "}",
+          "n": 6
+        },
+        {
+          "t": "add",
+          "text": "",
+          "n": 7
+        },
+        {
+          "t": "add",
+          "text": "export async function dedupsRepeatedCharges() {",
+          "n": 8
+        },
+        {
+          "t": "add",
+          "text": "  const order = { id: 'b', amount: 20 };",
+          "n": 9
+        },
+        {
+          "t": "add",
+          "text": "  await processPayment(order, 'dup');",
+          "n": 10
+        },
+        {
+          "t": "add",
+          "text": "  return processPayment(order, 'dup');",
+          "n": 11
+        },
+        {
+          "t": "ctx",
+          "text": "}",
+          "n": 12
+        }
+      ],
+      "callSites": [],
+      "impacted": [],
+      "entryPoints": [],
+      "relates": [
+        "C5",
+        "C6"
+      ],
+      "focus": "paymentTest",
+      "nodes": [
+        "paymentTest"
+      ],
+      "edges": []
+    }
+  ]
+}
