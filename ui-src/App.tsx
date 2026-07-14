@@ -3,6 +3,7 @@ import type { Change, Changeset } from '../schema/types';
 import { css } from './theme';
 import { CausalSpine } from './components/CausalSpine';
 import { CodeView } from './components/CodeView';
+import { Explanation } from './components/Explanation';
 
 export function fileIdByPath(changeset: Changeset, path: string): string | null {
   const bare = path.split(':')[0];
@@ -75,7 +76,7 @@ export function App({ changeset }: { changeset: Changeset }) {
         />
       </div>
       <div className="col" data-testid="explanation">
-        {/* Explanation mounts here in Task 7 */}
+        <Explanation change={current} onSelectChange={setCurrentChangeId} />
       </div>
       {drawerFileId && (
         <div data-testid="drawer">{/* FileDrawer mounts here in Task 9 */}</div>
