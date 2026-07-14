@@ -2,6 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Change, Changeset } from '../schema/types';
 import { css } from './theme';
 import { CausalSpine } from './components/CausalSpine';
+import { CodeView } from './components/CodeView';
+
+export function fileIdByPath(changeset: Changeset, path: string): string | null {
+  const bare = path.split(':')[0];
+  const entry = Object.entries(changeset.files).find(([, f]) => f.path === bare);
+  return entry ? entry[0] : null;
+}
 
 export function orderedChanges(changeset: Changeset): Change[] {
   const byId = new Map(changeset.changes.map((c) => [c.id, c]));
@@ -51,6 +58,8 @@ export function App({ changeset }: { changeset: Changeset }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [move]);
 
+  const current = ordered.find((c) => c.id === currentChangeId) ?? ordered[0];
+
   return (
     <div className="app" data-testid="app-root" data-current-change={currentChangeId}>
       <style>{css}</style>
@@ -58,10 +67,12 @@ export function App({ changeset }: { changeset: Changeset }) {
         <CausalSpine changes={ordered} currentId={currentChangeId} onSelect={setCurrentChangeId} />
       </div>
       <div className="col" data-testid="code">
-        {/* CodeView mounts here in Task 6; viewMode={viewMode} */}
-        <button className="pill" onClick={() => setViewMode((m) => (m === 'unified' ? 'split' : 'unified'))}>
-          {viewMode}
-        </button>
+        <CodeView
+          change={current}
+          viewMode={viewMode}
+          onToggleView={() => setViewMode((m) => (m === 'unified' ? 'split' : 'unified'))}
+          onOpenFile={(path) => setDrawerFileId(fileIdByPath(changeset, path))}
+        />
       </div>
       <div className="col" data-testid="explanation">
         {/* Explanation mounts here in Task 7 */}
