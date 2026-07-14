@@ -18,6 +18,17 @@ describe('buildIdMap', () => {
     expect(fileIdFor(map, 'src/services/payment.ts')).toBe('payment');
     expect(fileIdFor(map, 'nope.ts')).toBeNull();
   });
+
+  it('camelCases dotted filename segments without stripping semantic suffixes', () => {
+    const map = buildIdMap([
+      'src/db/payments.repo.ts',
+      'src/jobs/retry.job.ts',
+      'test/payment.test.ts',
+    ]);
+    expect(map['src/db/payments.repo.ts']).toBe('paymentsRepo');
+    expect(map['src/jobs/retry.job.ts']).toBe('retryJob');
+    expect(map['test/payment.test.ts']).toBe('paymentTest');
+  });
 });
 
 describe('classifyKind', () => {

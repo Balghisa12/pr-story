@@ -13,22 +13,22 @@ describe('buildFileGraph', () => {
     repo = buildFixtureRepo();
     const g = buildFileGraph(loadProject(repo.dir), repo.dir);
 
-    // importer -> imported. Note: `src/services/payment.ts` and
-    // `test/payment.test.ts` both reduce to base "payment", so ids.mjs
-    // disambiguates the service to `servicesPayment`; the job file
-    // `retry.job.ts` -> `retry`; the repo `payments.repo.ts` -> `payments`.
+    // importer -> imported. baseId now camelCases dotted segments instead of
+    // stripping semantic suffixes, so ids are readable and collision-free:
+    // `src/services/payment.ts` -> `payment`; the job `retry.job.ts` ->
+    // `retryJob`; the repo `payments.repo.ts` -> `paymentsRepo`.
     const edgeSet = new Set(g.edges.map((e) => e.join('->')));
-    expect(edgeSet.has('checkout->servicesPayment')).toBe(true);
-    expect(edgeSet.has('retry->servicesPayment')).toBe(true);
-    expect(edgeSet.has('servicesPayment->payments')).toBe(true);
+    expect(edgeSet.has('checkout->payment')).toBe(true);
+    expect(edgeSet.has('retryJob->payment')).toBe(true);
+    expect(edgeSet.has('payment->paymentsRepo')).toBe(true);
     expect(edgeSet.has('checkout->router')).toBe(true);
 
     // calledBy is the inverse of calls
-    expect(g.calledBy['servicesPayment']).toEqual(
-      expect.arrayContaining(['checkout', 'retry']),
+    expect(g.calledBy['payment']).toEqual(
+      expect.arrayContaining(['checkout', 'retryJob']),
     );
     expect(g.calls['checkout']).toEqual(
-      expect.arrayContaining(['servicesPayment', 'router']),
+      expect.arrayContaining(['payment', 'router']),
     );
 
     // no self-edges, edges are deduped
@@ -37,8 +37,8 @@ describe('buildFileGraph', () => {
 
     // kinds keyed by file id
     expect(g.kinds['checkout']).toBe('route');
-    expect(g.kinds['servicesPayment']).toBe('service');
-    expect(g.kinds['payments']).toBe('db');
+    expect(g.kinds['payment']).toBe('service');
+    expect(g.kinds['paymentsRepo']).toBe('db');
   });
 
   it('collapses barrel re-exports through to the real definition', () => {

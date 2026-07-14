@@ -1,6 +1,14 @@
 function baseId(relPath) {
   const file = relPath.split('/').pop() ?? relPath;
-  return file.replace(/\.(ts|tsx|mts|cts)$/, '').replace(/\.(test|spec|repo|job|service)$/, '');
+  // Strip ONLY the file extension, then camelCase-join the remaining segments
+  // split on '.', '_' and '-'. Semantic suffixes (test/repo/job/service/...) are
+  // kept so distinct files never collapse onto the same base id.
+  const stem = file.replace(/\.(ts|tsx|mts|cts)$/, '');
+  const segments = stem.split(/[._-]/).filter(Boolean);
+  if (segments.length === 0) return stem;
+  return segments.reduce((acc, seg, i) =>
+    i === 0 ? seg : acc + seg.charAt(0).toUpperCase() + seg.slice(1),
+  '');
 }
 
 // Camel-join two path words: "a" + "index" → "aIndex".
