@@ -42,7 +42,7 @@ export function extractChangeUnits(fileDiffs, project, repo) {
     const fileKind = classifyKind(fd.path);
     const changedNewLines = fd.hunks
       .flatMap((h) => h.lines)
-      .filter((l) => l.t !== 'del' && typeof l.n === 'number')
+      .filter((l) => l.t === 'add' && typeof l.n === 'number')
       .map((l) => l.n)
       .sort((a, b) => a - b);
 
@@ -51,7 +51,8 @@ export function extractChangeUnits(fileDiffs, project, repo) {
     for (const n of changedNewLines) {
       let decl = null;
       if (sf) {
-        const pos = sf.compilerNode.getPositionOfLineAndCharacter(n - 1, 0);
+        const lastLine = sf.compilerNode.getLineStarts().length - 1;
+        const pos = sf.compilerNode.getPositionOfLineAndCharacter(Math.min(n - 1, lastLine), 0);
         const node = sf.getDescendantAtPos(Math.min(pos, sf.getEnd() - 1));
         const found = node?.getFirstAncestor(declPredicate);
         if (found) decl = found;

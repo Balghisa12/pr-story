@@ -23,6 +23,12 @@ describe('extractChangeUnits', () => {
     // the callsite files each produce a unit inside their handler
     const checkout = units.find((u) => u.file === 'src/routes/checkout.ts');
     expect(checkout.symbol).toBe('checkoutHandler()');
+    // body-only call-site edit: its signature line is unchanged (only ctx padding),
+    // so it must be a refactor, not a signature change (causal stage derives callsite later)
+    expect(checkout.kind).toBe('refactor');
+
+    // the Order interface is byte-identical in base and head → no unit at all
+    expect(units.find((u) => u.symbol === 'Order')).toBeUndefined();
 
     // the test file's added function is classified test
     const test = units.find((u) => u.file === 'test/payment.test.ts');
