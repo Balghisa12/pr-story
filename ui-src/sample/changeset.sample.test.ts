@@ -21,6 +21,12 @@ describe('sampleChangeset', () => {
     expect(sampleChangeset.changes.some((c) => c.entryPoints.length > 0)).toBe(true);
   });
 
+  it('graph node ids exactly match the keys of files', () => {
+    const nodeIds = new Set(sampleChangeset.graph.nodes.map((n) => n.id));
+    const fileKeys = new Set(Object.keys(sampleChangeset.files));
+    expect(nodeIds).toEqual(fileKeys);
+  });
+
   it('every derived change references an existing parent change', () => {
     const ids = new Set(sampleChangeset.changes.map((c) => c.id));
     for (const c of sampleChangeset.changes) {

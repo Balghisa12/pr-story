@@ -27,10 +27,11 @@ export function orderedChanges(changeset: Changeset): Change[] {
     }
   }
   const out: Change[] = [];
-  for (const root of roots) {
-    out.push(root);
-    for (const child of childrenOf.get(root.id) ?? []) out.push(child);
-  }
+  const visit = (node: Change) => {
+    out.push(node);
+    for (const child of childrenOf.get(node.id) ?? []) visit(child);
+  };
+  for (const root of roots) visit(root);
   return out;
 }
 
@@ -63,10 +64,28 @@ export function App({ changeset }: { changeset: Changeset }) {
 
   const current = ordered.find((c) => c.id === currentChangeId) ?? ordered[0];
 
+  if (ordered.length === 0) {
+    return (
+      <div className="app-empty" data-testid="app-empty"
+        style={{ display: 'grid', placeItems: 'center', height: '100vh', color: 'var(--fg-dim)' }}>
+        <style>{css}</style>
+        <div style={{ textAlign: 'center' }}>
+          <div style={{ fontSize: 18, color: 'var(--fg)' }}>No changes detected</div>
+          <div style={{ fontSize: 13, marginTop: 6 }}>This changeset has no changes to walk through.</div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="app" data-testid="app-root" data-current-change={currentChangeId}>
       <style>{css}</style>
       <div className="col" data-testid="spine">
+        <div data-testid="pr-header"
+          style={{ padding: '10px 12px', borderBottom: '1px solid var(--line)' }}>
+          <div className="mono" style={{ color: 'var(--fg-dim)', fontSize: 12 }}>#{changeset.pr.number}</div>
+          <div style={{ fontSize: 13, marginTop: 2 }}>{changeset.pr.title}</div>
+        </div>
         <CausalSpine changes={ordered} currentId={currentChangeId} onSelect={setCurrentChangeId} />
       </div>
       <div className="col" data-testid="code">
