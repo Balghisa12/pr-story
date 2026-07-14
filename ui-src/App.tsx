@@ -1,0 +1,76 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { Change, Changeset } from '../schema/types';
+import { css } from './theme';
+
+export function orderedChanges(changeset: Changeset): Change[] {
+  const byId = new Map(changeset.changes.map((c) => [c.id, c]));
+  const childrenOf = new Map<string, Change[]>();
+  const roots: Change[] = [];
+  for (const c of changeset.changes) {
+    if (c.parent && byId.has(c.parent)) {
+      const arr = childrenOf.get(c.parent) ?? [];
+      arr.push(c);
+      childrenOf.set(c.parent, arr);
+    } else {
+      roots.push(c);
+    }
+  }
+  const out: Change[] = [];
+  for (const root of roots) {
+    out.push(root);
+    for (const child of childrenOf.get(root.id) ?? []) out.push(child);
+  }
+  return out;
+}
+
+export function App({ changeset }: { changeset: Changeset }) {
+  const ordered = useMemo(() => orderedChanges(changeset), [changeset]);
+  const [currentChangeId, setCurrentChangeId] = useState(ordered[0]?.id ?? '');
+  const [drawerFileId, setDrawerFileId] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<'unified' | 'split'>('unified');
+
+  const move = useCallback(
+    (delta: number) => {
+      setCurrentChangeId((id) => {
+        const i = ordered.findIndex((c) => c.id === id);
+        const next = Math.min(ordered.length - 1, Math.max(0, i + delta));
+        return ordered[next]?.id ?? id;
+      });
+    },
+    [ordered],
+  );
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'ArrowRight' || e.key === 'j') move(1);
+      else if (e.key === 'ArrowLeft' || e.key === 'k') move(-1);
+      else if (e.key === 'Escape') setDrawerFileId(null);
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [move]);
+
+  const current = ordered.find((c) => c.id === currentChangeId) ?? ordered[0];
+
+  return (
+    <div className="app" data-testid="app-root" data-current-change={currentChangeId}>
+      <style>{css}</style>
+      <div className="col" data-testid="spine">
+        {/* CausalSpine mounts here in Task 5 */}
+        <div className="mono">{current?.id} {current?.symbol}</div>
+      </div>
+      <div className="col" data-testid="code">
+        {/* CodeView mounts here in Task 6; viewMode={viewMode} */}
+        <button className="pill" onClick={() => setViewMode((m) => (m === 'unified' ? 'split' : 'unified'))}>
+          {viewMode}
+        </button>
+      </div>
+      <div className="col" data-testid="explanation">
+        {/* Explanation mounts here in Task 7 */}
+      </div>
+      {drawerFileId && (
+        <div data-testid="drawer">{/* FileDrawer mounts here in Task 9 */}</div>
+      )}
+    </div>
+  );
+}
