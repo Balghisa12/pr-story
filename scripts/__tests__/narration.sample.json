@@ -1,0 +1,14 @@
+{
+  "why": {
+    "C4": { "text": "processPayment now takes an idempotencyKey so retried checkouts don't double-charge.", "source": "pr" },
+    "C3": { "text": "Tracks seen keys in-process to dedup repeated charges.", "source": "commit" },
+    "C5": { "text": "Likely added to cover the new dedup path — unverified.", "source": "pr" },
+    "C6": { "text": "Likely added to cover the new dedup path — unverified.", "source": "pr" },
+    "C7": { "text": "Local test setup.", "source": "pr" }
+  },
+  "roles": {
+    "payment": "Core payment orchestration; charges an order and now dedups on an idempotency key.",
+    "checkout": "HTTP checkout route handler.",
+    "retryJob": "Background job that retries failed charges."
+  }
+}
