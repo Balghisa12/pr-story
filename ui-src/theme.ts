@@ -109,6 +109,10 @@ a { color: var(--cyan); }
 /* causal spine rows */
 .spine-row:hover { background: var(--hover); }
 
+/* clickable impacted-file rows */
+.impact-file:hover { color: var(--fg) !important; }
+.impact-file:hover span:last-child { color: var(--cyan) !important; }
+
 /* segmented Unified/Split toggle */
 .seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line-strong);
   border-radius: 8px; background: var(--panel); cursor: pointer; }

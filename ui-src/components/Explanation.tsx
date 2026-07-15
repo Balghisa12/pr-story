@@ -22,10 +22,12 @@ function Section({ title, empty, children }: { title: string; empty?: string; ch
 export function Explanation({
   change,
   onSelectChange,
+  onOpenFile,
   graphSlot,
 }: {
   change: Change;
   onSelectChange: (id: string) => void;
+  onOpenFile?: (path: string) => void;
   graphSlot?: ReactNode;
 }) {
   const source = change.whySource;
@@ -109,11 +111,23 @@ export function Explanation({
 
       <Section title="Impacts" empty="No downstream files.">
         {change.impacted.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             {change.impacted.map((f) => (
-              <div key={f} className="mono" style={{ fontSize: 12, color: 'var(--fg-dim)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {f}
-              </div>
+              <button
+                key={f}
+                className="impact-file"
+                data-testid={`impact-file-${f}`}
+                onClick={() => onOpenFile?.(f)}
+                title="See how this change affects this file"
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 8, width: '100%', textAlign: 'left',
+                  background: 'transparent', border: 'none', padding: '3px 0', font: 'inherit',
+                  color: 'var(--fg-dim)', cursor: onOpenFile ? 'pointer' : 'default',
+                }}
+              >
+                <span className="mono" style={{ fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f}</span>
+                {onOpenFile && <span style={{ marginLeft: 'auto', color: 'var(--fg-mute)', fontSize: 12 }}>→</span>}
+              </button>
             ))}
           </div>
         )}

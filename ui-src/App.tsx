@@ -139,6 +139,7 @@ export function App({ changeset }: { changeset: Changeset }) {
         <Explanation
           change={current}
           onSelectChange={setCurrentChangeId}
+          onOpenFile={(path) => setDrawerFileId(fileIdByPath(changeset, path))}
           graphSlot={
             <MiniGraph
               graph={changeset.graph}
@@ -155,6 +156,7 @@ export function App({ changeset }: { changeset: Changeset }) {
         <FileDrawer
           changeset={changeset}
           fileId={drawerFileId}
+          currentChange={current}
           onSelectFile={setDrawerFileId}
           onSelectChange={(id) => { setCurrentChangeId(id); setDrawerFileId(null); }}
           onClose={() => setDrawerFileId(null)}

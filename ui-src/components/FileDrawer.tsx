@@ -1,4 +1,4 @@
-import type { Changeset } from '../../schema/types';
+import type { Change, Changeset } from '../../schema/types';
 
 function Group({
   title, ids, prefix, labelFor, onClick,
@@ -24,12 +24,14 @@ function Group({
 export function FileDrawer({
   changeset,
   fileId,
+  currentChange,
   onSelectFile,
   onSelectChange,
   onClose,
 }: {
   changeset: Changeset;
   fileId: string;
+  currentChange?: Change | null;
   onSelectFile: (id: string) => void;
   onSelectChange: (id: string) => void;
   onClose: () => void;
@@ -37,6 +39,16 @@ export function FileDrawer({
   const file = changeset.files[fileId];
   if (!file) return null;
   const fileLabel = (id: string) => changeset.files[id]?.name ?? id;
+
+  // What the currently-selected change does to THIS file: the causally-linked change(s) here.
+  const cur = currentChange ?? null;
+  const impactHere = cur
+    ? file.changes
+        .filter((id) => id !== cur.id)
+        .map((id) => changeset.changes.find((c) => c.id === id))
+        .filter((c): c is Change => Boolean(c))
+        .filter((c) => c.parent === cur.id || c.id === cur.parent || cur.relates.includes(c.id))
+    : [];
 
   return (
     <div
@@ -65,6 +77,31 @@ export function FileDrawer({
       >
         {file.role ?? 'Role not yet generated — the narration step fills this in.'}
       </p>
+
+      {impactHere.length > 0 && cur && (
+        <div style={{ marginTop: 16 }}>
+          <div className="eyebrow" style={{ marginBottom: 8 }}>Effect of {cur.id} here</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {impactHere.map((c) => (
+              <button
+                key={c.id}
+                data-testid={`impact-change-${c.id}`}
+                onClick={() => onSelectChange(c.id)}
+                style={{
+                  textAlign: 'left', width: '100%', cursor: 'pointer', font: 'inherit', color: 'inherit',
+                  background: 'var(--raised)', border: '1px solid var(--line)', borderLeft: '2px solid var(--cyan)',
+                  borderRadius: 8, padding: '9px 11px',
+                }}
+              >
+                <div className="mono" style={{ fontSize: 12, color: 'var(--fg)', marginBottom: 3 }}>{c.id} · {c.symbol}</div>
+                <div style={{ fontSize: 12, lineHeight: 1.45, color: 'var(--fg-dim)' }}>
+                  {c.why ?? 'A change in this file linked to the current one.'}
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {file.lines.length > 0 && (
         <div style={{ marginTop: 18 }}>
