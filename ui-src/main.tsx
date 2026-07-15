@@ -1,13 +1,12 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './App';
-import { sampleChangeset } from './sample/changeset.sample';
+import { Root } from './Root';
 
 const el = document.getElementById('root');
 if (el) {
   createRoot(el).render(
     <StrictMode>
-      <App changeset={sampleChangeset} />
+      <Root />
     </StrictMode>,
   );
 }
