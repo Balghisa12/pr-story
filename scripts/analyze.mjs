@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { gitDiff, currentBranch, runGit } from './analyzer/git.mjs';
 import { parseDiff } from './analyzer/diff.mjs';
 import { loadProject } from './analyzer/project.mjs';
@@ -19,6 +19,10 @@ function defaultBase(repo, head) {
 }
 
 export function runAnalyzer({ repo, base, head = 'HEAD', out, write = true, prNumber = 0 }) {
+  // Downstream path math (rel(repo, sourceFile)) assumes an absolute repo root; ts-morph
+  // reports absolute paths, so a relative --repo (e.g. ".") would match nothing and silently
+  // produce an empty changeset. Normalize to absolute up front.
+  repo = resolve(repo);
   const resolvedHead = runGit(repo, ['rev-parse', '--short', head]).trim();
   const resolvedBase = (base ? runGit(repo, ['rev-parse', '--short', base]) : defaultBase(repo, resolvedHead)).trim();
 
