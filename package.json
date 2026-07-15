@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "analyze": "node scripts/analyze.mjs",
+    "serve": "node scripts/serve.mjs",
     "mcp": "node scripts/mcp-server.mjs",
     "plugin:validate": "claude plugin validate . --strict"
   },
