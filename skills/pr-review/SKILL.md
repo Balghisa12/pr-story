@@ -22,7 +22,7 @@ Build a grounded walkthrough of a change: **what** each change does, **why** it 
    - **`inferred`**: only when there is no stated reason. Write it as an explicit guess and **label it unverified** ("Likely … — verify."). The merge step forces `whySource: "inferred"` for any `inferred` change, so never dress an inferred guess up as `pr`/`commit`.
    Also write a short one-line `role` per touched file.
 
-4. **Merge + validate.** Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/merge-narration.mjs" changeset.json narration.json changeset.json` (see the script's CLI). This applies the narration, enforces the trust hierarchy, and re-validates against the contract.
+4. **Merge + validate.** Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/merge-narration.mjs" changeset.json narration.json changeset.json` (see the script's CLI). This applies the narration — **protecting deterministic `causal` traces (never overwritten) and keeping every `inferred` change labeled `inferred`** — and re-validates against the contract.
 
 5. **Blast radius on demand.** Use the `get_blast_radius` MCP tool to answer "what does change X touch / what is it reachable from" while walking the reviewer through the change.
 
