@@ -1,0 +1,15 @@
+{
+  "name": "pr-walkthrough",
+  "description": "Marketplace for the pr-walkthrough plugin.",
+  "owner": {
+    "name": "Hazim Benslimane"
+  },
+  "plugins": [
+    {
+      "name": "pr-walkthrough",
+      "description": "Grounded, visual PR review: explains what each change does, why it exists, what it impacts, and the causal links between changes.",
+      "version": "0.1.0",
+      "source": "./"
+    }
+  ]
+}

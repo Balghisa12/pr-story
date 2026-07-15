@@ -9,7 +9,8 @@
     "build:demo": "vite build && node scripts/verify-demo-build.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "analyze": "node scripts/analyze.mjs"
+    "analyze": "node scripts/analyze.mjs",
+    "plugin:validate": "claude plugin validate . --strict"
   },
   "dependencies": {
     "lucide-react": "^0.454.0",
