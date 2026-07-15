@@ -63,7 +63,24 @@ export function App({ changeset }: { changeset: Changeset }) {
   }, [move]);
 
   const current = ordered.find((c) => c.id === currentChangeId) ?? ordered[0];
-  const position = ordered.findIndex((c) => c.id === current.id);
+  const position = ordered.findIndex((c) => c.id === current?.id);
+
+  // The line numbers this specific change touches (from the file model), so the code view
+  // can spotlight them when several changes share one file's diff.
+  const currentFileId = current ? fileIdByPath(changeset, current.file) : null;
+  const highlightLines = useMemo(() => {
+    const set = new Set<number>();
+    const f = currentFileId ? changeset.files[currentFileId] : undefined;
+    if (f && current) {
+      for (const ln of f.lines) {
+        if (ln.changeId !== current.id) continue;
+        const [a, b] = ln.range.split('-').map(Number);
+        const hi = Number.isFinite(b) ? b : a;
+        for (let n = a; n <= hi; n++) set.add(n);
+      }
+    }
+    return set;
+  }, [changeset, current, currentFileId]);
 
   if (ordered.length === 0) {
     return (
@@ -112,6 +129,7 @@ export function App({ changeset }: { changeset: Changeset }) {
       <div className="col" data-testid="code">
         <CodeView
           change={current}
+          highlightLines={highlightLines}
           viewMode={viewMode}
           onToggleView={() => setViewMode((m) => (m === 'unified' ? 'split' : 'unified'))}
           onOpenFile={(path) => setDrawerFileId(fileIdByPath(changeset, path))}
