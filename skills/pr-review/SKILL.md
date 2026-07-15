@@ -7,33 +7,60 @@ argument-hint: "[base-ref]"
 
 # PR Walkthrough — Review
 
-Build a grounded walkthrough of a change: **what** each change does, **why** it exists, and **what it impacts** — with the causal links between changes.
+Produce a grounded walkthrough of a change: **what** each change does, **why** it exists, and **what it impacts**, with the causal links between changes.
 
-## Steps
+The analyzer gives you the *structure* (change units, causal graph, blast radius). **The core of this skill is the narration you write: a human-readable `why` for each change and a one-line `role` for each file.** A walkthrough served *without* narration shows empty/placeholder "why" panels and no file roles — it is not useful.
 
-1. **Analyze.** Call the `analyze_pr` MCP tool (or run `node "${CLAUDE_PLUGIN_ROOT}/scripts/analyze.mjs" --repo . --out changeset.json`) for the current repo. Default base is the merge-base against the default branch; pass `base`/`head` if the user specified refs. This writes `changeset.json` with `why` and file `role` left `null`.
+**Do every step below, in order. Do NOT launch the UI (step 5) until narration has been written and merged (steps 3–4).**
 
-2. **Read the ground truth.** Read `changeset.json`, the diff, the PR description (if available), and the commit messages. Understand the whole goal of the change and the causal graph (primary changes and their derived ripples).
+## Steps (all required, in order)
 
-3. **Narrate — never invent motives.** Produce a `narration.json` `{ "why": { "<changeId>": { "text": ..., "source": ... }, ... }, "roles": { "<fileId>": ... } }` following the trust hierarchy:
-   - **`causal`** (derived changes): already traced by the analyzer — **do not touch these**. The merge step ignores any narration for them.
-   - **`commit`**: quote the commit message when it explains a primary change.
-   - **`pr`**: use the PR description when it explains a primary change.
-   - **`inferred`**: only when there is no stated reason. Write it as an explicit guess and **label it unverified** ("Likely … — verify."). The merge step forces `whySource: "inferred"` for any `inferred` change, so never dress an inferred guess up as `pr`/`commit`.
-   Also write a short one-line `role` per touched file.
+1. **Analyze.** Run:
 
-4. **Merge + validate.** Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/merge-narration.mjs" changeset.json narration.json changeset.json` (see the script's CLI). This applies the narration — **protecting deterministic `causal` traces (never overwritten) and keeping every `inferred` change labeled `inferred`** — and re-validates against the contract.
+       node "${CLAUDE_PLUGIN_ROOT}/scripts/analyze.mjs" --repo . --out changeset.json
 
-5. **Blast radius on demand.** Use the `get_blast_radius` MCP tool to answer "what does change X touch / what is it reachable from" while walking the reviewer through the change.
+   Pass `--base <ref> --head <ref>` if the user named refs (default base = merge-base against the default branch). This writes `changeset.json`. It pre-fills each `primary` change's `why` with the **commit subject as a placeholder** (so every primary change looks identical) and leaves every file `role` `null` — you replace/fill these next.
 
-6. **Launch the walkthrough.** Start the local UI over the enriched changeset:
+2. **Read the ground truth.** Read `changeset.json` in full, plus the real diff (`git diff <base>..<head>`), the PR description if available, and the commit message(s). Understand the whole goal and the causal graph (primary changes → their derived ripples).
+
+3. **Write `narration.json`.** Create a file of this shape:
+
+       {
+         "why":   { "<changeId>": { "text": "…", "source": "pr" | "commit" }, … },
+         "roles": { "<fileId>":  "one line", … }
+       }
+
+   - Write a `why` for **every `primary` and every `inferred` change** — do NOT keep the placeholder commit-subject text. One or two sentences: what the change does and *why*, grounded in the diff / PR / commit.
+   - `source`: `"pr"` when the PR description explains it, `"commit"` when the commit message does. For **`inferred`** changes write an explicit guess and label it unverified (e.g. "Likely … — verify."); the merge forces `source:"inferred"` regardless, so never dress a guess up as pr/commit.
+   - Do **not** write entries for `derived` (`causal`) changes — the analyzer already traced those and the merge ignores narration for them.
+   - Write a one-line `role` for **every** file in `changeset.json`'s `files` (what that file is / does in the app).
+
+4. **Merge + validate.** Run:
+
+       node "${CLAUDE_PLUGIN_ROOT}/scripts/merge-narration.mjs" changeset.json narration.json changeset.json
+
+   This applies the narration (protecting `causal` traces, keeping `inferred` labeled) and re-validates against the contract. If it throws, fix `narration.json` (usually a bad `source` value or a wrong id) and re-run.
+
+5. **Launch the walkthrough.** *Only after step 4 succeeds*, serve it:
 
        node "${CLAUDE_PLUGIN_ROOT}/scripts/serve.mjs" --changeset changeset.json --open
 
-   This serves the built UI (`${CLAUDE_PLUGIN_ROOT}/ui`) and `changeset.json`, and opens the browser. It runs until stopped (Ctrl-C). If the UI hasn't been built yet in a dev checkout, run `npm run build` first.
+   Serves the built UI + `changeset.json` and opens the browser (runs until Ctrl-C). In a dev checkout, run `npm run build` first if `ui/` is missing.
+
+## Definition of done (check before launching)
+
+- [ ] every `primary`/`inferred` change has a real `why` (NOT the repeated commit subject),
+- [ ] every file in `files` has a non-null `role`,
+- [ ] `derived` changes still show their traced `causal` why.
+
+If any box is unchecked, you skipped the narration — go back to step 3.
+
+## Blast radius
+
+Read a change's `impacted` / `entryPoints` / `relates` (or use the `get_blast_radius` MCP tool) to explain "what does change X touch / what is it reachable from." Expect these to be **sparse for leaf/UI changes and rich for service/route/job code** — a change to a widely-called function reachable from an HTTP route or a job is where the impact story is strongest.
 
 ## Guardrails
 
-- Never state a motive you cannot ground in the diff, a commit, the PR text, or a causal trace. Uncertain → `inferred`, labeled unverified.
-- Posting comments to the PR is **human-in-the-loop** and is not enabled here (Phase 4). The `post_review` tool only previews.
-- Check Node is available (`node --version`); warn if not (the analyzer requires Node 20+).
+- Never state a motive you can't ground in the diff, a commit, the PR text, or a causal trace. Uncertain → `inferred`, labeled unverified.
+- Posting comments is **human-in-the-loop** and not enabled here (Phase 4); `post_review` only previews.
+- Check Node ≥ 20 (`node --version`); warn if it's missing (the analyzer requires it).
