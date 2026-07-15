@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildFixtureRepo } from './fixtureRepo.mjs';
@@ -29,6 +30,13 @@ describe('analyzer integration', () => {
     derived.forEach((d) => expect(d.parent).toBe(sig.id));
 
     expect(sig.entryPoints.sort()).toEqual(['POST /checkout', 'job:retryCharge']);
+
+    // entry-point self-reachability: a change on an entry-point function reports its own entry point
+    const checkoutHandler = cs.changes.find((c) => c.kind === 'callsite' && c.symbol === 'checkoutHandler()');
+    expect(checkoutHandler.entryPoints).toContain('POST /checkout');
+    const retryCharge = cs.changes.find((c) => c.kind === 'callsite' && c.symbol === 'retryCharge()');
+    expect(retryCharge.entryPoints).toContain('job:retryCharge');
+
     // why/role rules
     expect(cs.changes.every((c) => (c.type === 'derived' ? c.whySource === 'causal' : true))).toBe(true);
     expect(Object.values(cs.files).every((f) => f.role === null)).toBe(true);
@@ -45,5 +53,20 @@ describe('analyzer integration', () => {
     const cs = runAnalyzer({ repo: repo.dir, base: repo.base, head: repo.head, write: false });
     const golden = JSON.parse(readFileSync(GOLDEN, 'utf8'));
     expect(normalize(cs)).toEqual(normalize(golden));
+  });
+
+  it('skips non-project files in the diff without crashing', () => {
+    repo = buildFixtureRepo();
+    // add an extra commit touching a non-TS file (not loaded by ts-morph)
+    writeFileSync(join(repo.dir, 'README.md'), '# Sample App\n\nUpdated docs.\n');
+    execFileSync('git', ['add', 'README.md'], { cwd: repo.dir });
+    execFileSync('git', ['commit', '-q', '-m', 'docs: update readme'], { cwd: repo.dir });
+    const newHead = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: repo.dir, encoding: 'utf8' }).trim();
+
+    // runAnalyzer validates the changeset internally, so no-throw == schema-valid
+    let cs;
+    expect(() => { cs = runAnalyzer({ repo: repo.dir, base: repo.base, head: newHead, write: false }); }).not.toThrow();
+    // the non-project file was skipped entirely
+    expect(cs.changes.some((c) => c.file === 'README.md')).toBe(false);
   });
 });

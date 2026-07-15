@@ -451,7 +451,9 @@
       ],
       "callSites": [],
       "impacted": [],
-      "entryPoints": [],
+      "entryPoints": [
+        "job:retryCharge"
+      ],
       "relates": [
         "C2",
         "C4"
@@ -521,7 +523,9 @@
       ],
       "callSites": [],
       "impacted": [],
-      "entryPoints": [],
+      "entryPoints": [
+        "POST /checkout"
+      ],
       "relates": [
         "C1",
         "C4"

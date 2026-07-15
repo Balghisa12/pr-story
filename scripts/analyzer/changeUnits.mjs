@@ -39,6 +39,7 @@ export function extractChangeUnits(fileDiffs, project, repo) {
   for (const fd of fileDiffs) {
     if (fd.status === 'D') continue; // deletions produce no navigable unit in Phase 1
     const sf = project.getSourceFile((f) => f.getFilePath().slice(repo.length + 1) === fd.path);
+    if (!sf) continue; // Phase 1 is TS-first: files ts-morph didn't load (non-TS, or outside tsconfig include) are not analyzed
     const fileKind = classifyKind(fd.path);
     const changedNewLines = fd.hunks
       .flatMap((h) => h.lines)

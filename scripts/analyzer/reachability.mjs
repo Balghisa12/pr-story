@@ -41,6 +41,17 @@ function reachingEntryPoints(decl, project, repo, entryPoints, maxHops = 6) {
   const routeHandlers = entryPoints.filter((e) => e.fnName === null); // route .post(path, handler)
 
   const found = new Set();
+
+  // Self-check: `decl` itself may be an entry point (its change sits directly on the path).
+  const declName = decl?.getName?.();
+  const declFile = decl ? rel(repo, decl.getSourceFile()) : null;
+  if (declName && declFile) {
+    for (const label of epByFn.get(`${declFile}#${declName}`) ?? []) found.add(label);
+    for (const rh of routeHandlers) {
+      if (rh._handlerName === declName && rh._fileRel === declFile) found.add(rh.label);
+    }
+  }
+
   const seen = new Set();
   let frontier = [decl];
   for (let hop = 0; hop < maxHops && frontier.length; hop++) {
