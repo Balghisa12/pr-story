@@ -1,5 +1,6 @@
 node_modules/
 dist/
+ui/
 docs/assets/
 docs/index.html
 .pr-walkthrough/
