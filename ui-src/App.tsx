@@ -63,6 +63,7 @@ export function App({ changeset }: { changeset: Changeset }) {
   }, [move]);
 
   const current = ordered.find((c) => c.id === currentChangeId) ?? ordered[0];
+  const position = ordered.findIndex((c) => c.id === current.id);
 
   if (ordered.length === 0) {
     return (
@@ -70,8 +71,10 @@ export function App({ changeset }: { changeset: Changeset }) {
         style={{ display: 'grid', placeItems: 'center', height: '100vh', color: 'var(--fg-dim)' }}>
         <style>{css}</style>
         <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: 18, color: 'var(--fg)' }}>No changes detected</div>
-          <div style={{ fontSize: 13, marginTop: 6 }}>This changeset has no changes to walk through.</div>
+          <div className="display" style={{ fontSize: 22, color: 'var(--fg)' }}>Nothing to walk through</div>
+          <div style={{ fontSize: 13, marginTop: 8, color: 'var(--fg-dim)' }}>
+            This changeset has no changes. Run the analyzer on a diff that touches source files.
+          </div>
         </div>
       </div>
     );
@@ -80,12 +83,30 @@ export function App({ changeset }: { changeset: Changeset }) {
   return (
     <div className="app" data-testid="app-root" data-current-change={currentChangeId}>
       <style>{css}</style>
-      <div className="col" data-testid="spine">
-        <div data-testid="pr-header"
-          style={{ padding: '10px 12px', borderBottom: '1px solid var(--line)' }}>
-          <div className="mono" style={{ color: 'var(--fg-dim)', fontSize: 12 }}>#{changeset.pr.number}</div>
-          <div style={{ fontSize: 13, marginTop: 2 }}>{changeset.pr.title}</div>
+      <header className="topbar" style={{ alignItems: 'center' }}>
+        <span className="display" style={{ fontSize: 15, fontWeight: 600, color: 'var(--amber)', letterSpacing: '-.01em' }}>
+          PR
+        </span>
+        <div data-testid="pr-header" style={{ minWidth: 0 }}>
+          <div style={{ display: 'flex', gap: 9, alignItems: 'baseline' }}>
+            <span className="mono" style={{ color: 'var(--fg-mute)', fontSize: 11 }}>#{changeset.pr.number}</span>
+            <span className="mono" style={{ color: 'var(--fg-mute)', fontSize: 11, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {changeset.pr.branch}
+            </span>
+          </div>
+          <div className="display" style={{ fontSize: 16.5, fontWeight: 500, lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {changeset.pr.title}
+          </div>
         </div>
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 16, flexShrink: 0 }}>
+          <span className="mono" style={{ fontSize: 11, color: 'var(--fg-dim)' }}>
+            {position + 1}<span style={{ color: 'var(--fg-mute)' }}> / {ordered.length}</span>
+          </span>
+          <span className="eyebrow" style={{ letterSpacing: '.1em' }}>← → navigate · esc close</span>
+        </div>
+      </header>
+      <div className="grid">
+      <div className="col" data-testid="spine">
         <CausalSpine changes={ordered} currentId={currentChangeId} onSelect={setCurrentChangeId} />
       </div>
       <div className="col" data-testid="code">
@@ -110,6 +131,7 @@ export function App({ changeset }: { changeset: Changeset }) {
             />
           }
         />
+      </div>
       </div>
       {drawerFileId && (
         <FileDrawer

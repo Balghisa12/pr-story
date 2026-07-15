@@ -34,9 +34,21 @@ export function Root() {
     };
   }, []);
 
-  if (state.status === 'loading') return <Centered testid="loading">Loading changeset…</Centered>;
-  if (state.status === 'error')
-    return <Centered testid="load-error">Couldn’t load changeset.json — {state.message}</Centered>;
+  if (state.status === 'loading') {
+    return (
+      <Centered testid="loading">
+        <div className="display" style={{ fontSize: 19, color: 'var(--fg)' }}>Reading the changeset…</div>
+      </Centered>
+    );
+  }
+  if (state.status === 'error') {
+    return (
+      <Centered testid="load-error">
+        <div className="display" style={{ fontSize: 20, color: 'var(--fg)' }}>Couldn’t load the changeset</div>
+        <div className="mono" style={{ fontSize: 12.5, color: 'var(--fg-mute)' }}>{state.message}</div>
+      </Centered>
+    );
+  }
 
   return (
     <>
@@ -44,11 +56,14 @@ export function Root() {
         <div
           data-testid="demo-banner"
           style={{
-            position: 'fixed', bottom: 8, left: 8, zIndex: 10,
-            background: 'var(--bg-3)', color: 'var(--fg-dim)', border: '1px solid var(--line)',
-            borderRadius: 6, padding: '4px 10px', fontSize: 12, fontFamily: 'var(--sans)',
+            position: 'fixed', bottom: 12, left: 12, zIndex: 30,
+            display: 'flex', alignItems: 'center', gap: 8,
+            background: 'var(--raised)', color: 'var(--fg-dim)', border: '1px solid var(--line-strong)',
+            borderRadius: 999, padding: '5px 13px', fontSize: 12, fontFamily: 'var(--sans)',
+            boxShadow: '0 8px 30px -12px rgba(0,0,0,.7)',
           }}
         >
+          <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--amber)' }} />
           Sample data — run the analyzer on a real PR to replace it.
         </div>
       )}
@@ -61,7 +76,10 @@ function Centered({ testid, children }: { testid: string; children: ReactNode })
   return (
     <div
       data-testid={testid}
-      style={{ display: 'grid', placeItems: 'center', height: '100vh', color: 'var(--fg-dim)', fontFamily: 'var(--sans)' }}
+      style={{
+        display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'center', justifyContent: 'center',
+        height: '100vh', color: 'var(--fg-dim)', fontFamily: 'var(--sans)', fontSize: 14, textAlign: 'center',
+      }}
     >
       <style>{css}</style>
       {children}

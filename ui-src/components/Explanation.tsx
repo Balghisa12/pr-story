@@ -1,8 +1,23 @@
 import type { ReactNode } from 'react';
-import type { Change } from '../../schema/types';
+import type { Change, WhySource } from '../../schema/types';
 import { typeColor } from '../theme';
 
-const sourceLabel = { pr: 'from PR', commit: 'from commit', causal: 'traced', inferred: 'inferred — verify' };
+// Concrete hex (from the palette) so the accent is assertable + consistent with typeColor.
+const sourceMeta: Record<WhySource, { label: string; color: string }> = {
+  pr: { label: 'from PR', color: typeColor.primary },
+  commit: { label: 'from commit', color: '#43b877' },
+  causal: { label: 'traced', color: typeColor.derived },
+  inferred: { label: 'inferred · verify', color: typeColor.inferred },
+};
+
+function Section({ title, empty, children }: { title: string; empty?: string; children?: ReactNode }) {
+  return (
+    <div style={{ marginTop: 20 }}>
+      <div className="eyebrow" style={{ marginBottom: 8 }}>{title}</div>
+      {children ?? <div style={{ fontSize: 12.5, color: 'var(--fg-mute)', fontStyle: 'italic' }}>{empty}</div>}
+    </div>
+  );
+}
 
 export function Explanation({
   change,
@@ -14,51 +29,90 @@ export function Explanation({
   graphSlot?: ReactNode;
 }) {
   const source = change.whySource;
-  const inferred = source === 'inferred';
+  const meta = source ? sourceMeta[source] : null;
+  const typeC = typeColor[change.type];
+
   return (
-    <div style={{ padding: 16 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-        <span style={{ fontWeight: 600 }}>Why</span>
-        {source && (
+    <div key={change.id} className="rise" style={{ padding: '18px 20px' }}>
+      {/* current-change card */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 4 }}>
+        <span className="mono" style={{ fontSize: 11, color: 'var(--fg-mute)' }}>{change.id}</span>
+        <span
+          className="badge"
+          style={{ color: typeC, borderColor: 'transparent', background: `${typeC}1e` }}
+        >
+          <span className="dot" />{change.type}
+        </span>
+        <span className="mono" style={{ fontSize: 10, letterSpacing: '.06em', textTransform: 'uppercase', color: 'var(--fg-mute)' }}>
+          {change.kind}
+        </span>
+      </div>
+      <div className="mono" style={{ fontSize: 14, color: 'var(--fg)', fontWeight: 500, marginBottom: 18, wordBreak: 'break-word' }}>
+        {change.symbol}
+      </div>
+
+      {/* the why — narrative voice */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
+        <span className="eyebrow">Why</span>
+        {meta && (
           <span
             className="badge"
             data-testid="why-source"
             data-source={source}
-            style={{
-              color: inferred ? typeColor.inferred : 'var(--fg-dim)',
-              border: `1px solid ${inferred ? typeColor.inferred : 'var(--line)'}`,
-            }}
+            style={{ color: meta.color, borderColor: `${meta.color}55` }}
           >
-            {sourceLabel[source]}
+            <span className="dot" />{meta.label}
           </span>
         )}
       </div>
-      <p style={{ color: 'var(--fg)', fontSize: 13, lineHeight: 1.5 }}>{change.why ?? '—'}</p>
+      <p className="display" style={{ margin: 0, fontSize: 16, lineHeight: 1.55, color: change.why ? 'var(--fg)' : 'var(--fg-mute)' }}>
+        {change.why ?? 'No explanation yet — run the narration step to fill this in.'}
+      </p>
 
-      {graphSlot && <div style={{ margin: '16px 0' }}>{graphSlot}</div>}
+      {graphSlot && (
+        <div style={{ marginTop: 22 }}>
+          <div className="eyebrow" style={{ marginBottom: 8 }}>Blast radius</div>
+          <div style={{ border: '1px solid var(--line)', borderRadius: 'var(--radius)', background: 'var(--panel)', padding: 6 }}>
+            {graphSlot}
+          </div>
+        </div>
+      )}
 
-      <div style={{ marginTop: 12 }}>
-        <div style={{ color: 'var(--fg-dim)', fontSize: 12 }}>Reachable from</div>
-        {change.entryPoints.length ? change.entryPoints.map((e) => (
-          <div key={e} className="mono">{e}</div>
-        )) : <div style={{ color: 'var(--fg-dim)' }}>—</div>}
-      </div>
+      <Section title="Reachable from" empty="Not reachable from a tracked entry point.">
+        {change.entryPoints.length > 0 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+            {change.entryPoints.map((e) => (
+              <div key={e} className="mono" style={{ fontSize: 12, display: 'flex', gap: 8, alignItems: 'center' }}>
+                <span style={{ color: 'var(--amber)' }}>◗</span>
+                <span style={{ color: 'var(--fg)' }}>{e}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Section>
 
-      <div style={{ marginTop: 12 }}>
-        <div style={{ color: 'var(--fg-dim)', fontSize: 12 }}>Impacts</div>
-        {change.impacted.length ? change.impacted.map((f) => (
-          <div key={f} className="mono">{f}</div>
-        )) : <div style={{ color: 'var(--fg-dim)' }}>—</div>}
-      </div>
+      <Section title="Impacts" empty="No downstream files.">
+        {change.impacted.length > 0 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {change.impacted.map((f) => (
+              <div key={f} className="mono" style={{ fontSize: 12, color: 'var(--fg-dim)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {f}
+              </div>
+            ))}
+          </div>
+        )}
+      </Section>
 
       {change.relates.length > 0 && (
-        <div style={{ marginTop: 12, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {change.relates.map((id) => (
-            <button key={id} className="pill" data-testid={`relate-${id}`} onClick={() => onSelectChange(id)}>
-              {id}
-            </button>
-          ))}
-        </div>
+        <Section title="Related changes">
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {change.relates.map((id) => (
+              <button key={id} className="pill" data-testid={`relate-${id}`} onClick={() => onSelectChange(id)}>
+                {id}
+              </button>
+            ))}
+          </div>
+        </Section>
       )}
     </div>
   );

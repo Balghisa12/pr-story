@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi } from 'vitest';
 import { Explanation } from './Explanation';
+import { typeColor } from '../theme';
 import { sampleChangeset } from '../sample/changeset.sample';
 
 const c1 = sampleChangeset.changes.find((c) => c.id === 'C1')!;
@@ -18,7 +19,7 @@ describe('Explanation', () => {
     render(<Explanation change={c5} onSelectChange={() => {}} />);
     const badge = screen.getByTestId('why-source');
     expect(badge).toHaveAttribute('data-source', 'inferred');
-    expect(badge).toHaveStyle({ color: '#a879f0' });
+    expect(badge).toHaveStyle({ color: typeColor.inferred });
   });
 
   it('lists entry points and impacted files', () => {
