@@ -26,14 +26,18 @@ The analyzer gives you the *structure* (change units, causal graph, blast radius
 3. **Write `narration.json`.** Create a file of this shape:
 
        {
-         "why":   { "<changeId>": { "text": "…", "source": "pr" | "commit" }, … },
-         "roles": { "<fileId>":  "one line", … }
+         "why":       { "<changeId>": { "text": "…", "source": "pr" | "commit" }, … },
+         "roles":     { "<fileId>":  "one line", … },
+         "apiImpact": { "<changeId>": { "breaking": true|false, "text": "…" }, … },
+         "suggestions": { "<changeId>": "…", … }
        }
 
    - Write a `why` for **every `primary` and every `inferred` change** — do NOT keep the placeholder commit-subject text. One or two sentences: what the change does and *why*, grounded in the diff / PR / commit.
    - `source`: `"pr"` when the PR description explains it, `"commit"` when the commit message does. For **`inferred`** changes write an explicit guess and label it unverified (e.g. "Likely … — verify."); the merge forces `source:"inferred"` regardless, so never dress a guess up as pr/commit.
    - Do **not** write entries for `derived` (`causal`) changes — the analyzer already traced those and the merge ignores narration for them.
    - Write a one-line `role` for **every** file in `changeset.json`'s `files` (what that file is / does in the app).
+   - `apiImpact` (optional, per change): whether the change alters an **API surface or observable behaviour** — an exported/public signature, an HTTP route or response shape, a job's contract. Set `breaking: true` only when an existing caller/consumer would break. Ground it in the diff plus the change's `kind` (a `signature` change) and `entryPoints` (reachable from a route/job ⇒ user-facing). Omit for changes with no external effect (pure internal refactors, tests).
+   - `suggestions` (optional, per change): a short **advisory** "is there a better way to write this" note — simpler/safer/more idiomatic approach, an edge case, a risk. It is an opinion; keep it concrete and it will be shown labeled "advisory". Omit when you have nothing substantive to add — do not pad.
 
 4. **Merge + validate.** Run:
 

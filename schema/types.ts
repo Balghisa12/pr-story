@@ -63,6 +63,14 @@ export interface Change {
   focus: string;
   nodes: string[];
   edges: Edge[];
+  // Optional, LLM-narrated review layer (absent in raw analyzer output).
+  apiImpact?: ApiImpact | null; // does this change the API / observable behaviour?
+  suggestion?: string | null; // advisory "a better way to write it" note
+}
+
+export interface ApiImpact {
+  breaking: boolean;
+  text: string;
 }
 
 export interface Pr {

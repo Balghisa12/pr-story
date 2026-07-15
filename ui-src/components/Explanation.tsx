@@ -69,6 +69,22 @@ export function Explanation({
         {change.why ?? 'No explanation yet — run the narration step to fill this in.'}
       </p>
 
+      {change.apiImpact && (
+        <div style={{ marginTop: 20 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+            <span className="eyebrow">API · behaviour</span>
+            {change.apiImpact.breaking && (
+              <span className="badge" style={{ color: 'var(--del)', borderColor: 'rgba(229,89,95,.5)', background: 'rgba(229,89,95,.12)' }}>
+                <span className="dot" />breaking
+              </span>
+            )}
+          </div>
+          <div style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--fg-dim)', borderLeft: `2px solid ${change.apiImpact.breaking ? 'var(--del)' : 'var(--cyan)'}`, paddingLeft: 12 }}>
+            {change.apiImpact.text}
+          </div>
+        </div>
+      )}
+
       {graphSlot && (
         <div style={{ marginTop: 22 }}>
           <div className="eyebrow" style={{ marginBottom: 8 }}>Blast radius</div>
@@ -102,6 +118,18 @@ export function Explanation({
           </div>
         )}
       </Section>
+
+      {change.suggestion && (
+        <div style={{ marginTop: 20 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+            <span className="eyebrow">Suggestion</span>
+            <span className="badge" style={{ color: 'var(--violet)', borderColor: 'rgba(169,127,242,.45)' }}>advisory</span>
+          </div>
+          <div style={{ fontSize: 13, lineHeight: 1.55, color: 'var(--fg-dim)', borderLeft: '2px solid var(--violet)', paddingLeft: 12 }}>
+            {change.suggestion}
+          </div>
+        </div>
+      )}
 
       {change.relates.length > 0 && (
         <Section title="Related changes">

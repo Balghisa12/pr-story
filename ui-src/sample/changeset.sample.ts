@@ -132,6 +132,12 @@ export const sampleChangeset: Changeset = {
         ['retryJob', 'payment'],
         ['payment', 'db'],
       ],
+      apiImpact: {
+        breaking: true,
+        text: 'processPayment now requires an idempotencyKey argument. Every existing caller must pass one, so this is a breaking change to the function signature.',
+      },
+      suggestion:
+        'Back the dedup with a persistent, TTL-bounded store (e.g. a payments-idempotency table) rather than an in-process Set, so keys survive restarts and cannot leak memory over time.',
     },
     {
       id: 'C2',
@@ -153,6 +159,10 @@ export const sampleChangeset: Changeset = {
       focus: 'payment',
       nodes: ['payment', 'db'],
       edges: [['payment', 'db']],
+      apiImpact: {
+        breaking: false,
+        text: 'Adds new runtime behaviour — a repeated idempotencyKey returns the existing charge instead of creating a second one. No signature change, so callers are unaffected.',
+      },
     },
     {
       id: 'C3',
@@ -220,6 +230,8 @@ export const sampleChangeset: Changeset = {
       focus: 'tests',
       nodes: ['tests', 'payment'],
       edges: [['tests', 'payment']],
+      suggestion:
+        'Also assert the second call returns the same charge object, not just that the count stays at one — that pins the dedup contract, not only the side effect.',
     },
   ],
 };

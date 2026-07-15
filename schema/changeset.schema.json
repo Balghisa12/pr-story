@@ -90,7 +90,19 @@
         "relates": { "type": "array", "items": { "type": "string" } },
         "focus": { "type": "string" },
         "nodes": { "type": "array", "items": { "type": "string" } },
-        "edges": { "type": "array", "items": { "$ref": "#/$defs/edge" } }
+        "edges": { "type": "array", "items": { "$ref": "#/$defs/edge" } },
+        "apiImpact": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["breaking", "text"],
+              "additionalProperties": false,
+              "properties": { "breaking": { "type": "boolean" }, "text": { "type": "string" } }
+            }
+          ]
+        },
+        "suggestion": { "type": ["string", "null"] }
       }
     }
   },

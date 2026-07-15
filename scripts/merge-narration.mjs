@@ -6,14 +6,20 @@ export function mergeNarration(changeset, narration) {
   const cs = structuredClone(changeset);
   const why = narration?.why ?? {};
   const roles = narration?.roles ?? {};
+  const apiImpact = narration?.apiImpact ?? {};
+  const suggestions = narration?.suggestions ?? {};
+  const has = (obj, k) => Object.prototype.hasOwnProperty.call(obj, k);
 
   for (const c of cs.changes) {
     const n = why[c.id];
-    if (!n) continue;
-    if (c.whySource === 'causal') continue; // never override a deterministic trace
-    c.why = n.text;
-    // inferred changes must stay labeled inferred regardless of what the narration claims
-    c.whySource = c.type === 'inferred' ? 'inferred' : n.source;
+    // why: never override a deterministic causal trace; keep inferred labeled inferred
+    if (n && c.whySource !== 'causal') {
+      c.why = n.text;
+      c.whySource = c.type === 'inferred' ? 'inferred' : n.source;
+    }
+    // review layer applies to any change (additive, not a why)
+    if (has(apiImpact, c.id)) c.apiImpact = apiImpact[c.id];
+    if (has(suggestions, c.id)) c.suggestion = suggestions[c.id];
   }
 
   for (const [fileId, role] of Object.entries(roles)) {

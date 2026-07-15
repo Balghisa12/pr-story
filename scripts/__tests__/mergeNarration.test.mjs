@@ -38,6 +38,23 @@ describe('mergeNarration', () => {
     expect(out.files.a.role).toBe('Core service.');
   });
 
+  it('applies optional apiImpact + suggestion (incl. on causal-protected changes)', () => {
+    const out = mergeNarration(base, {
+      apiImpact: {
+        C1: { breaking: true, text: 'Adds a required param.' },
+        C2: { breaking: false, text: 'Derived call-site update.' },
+      },
+      suggestions: { C1: 'Consider a persistent store.' },
+    });
+    const byId = Object.fromEntries(out.changes.map((c) => [c.id, c]));
+    expect(byId.C1.apiImpact).toEqual({ breaking: true, text: 'Adds a required param.' });
+    expect(byId.C1.suggestion).toBe('Consider a persistent store.');
+    // review layer applies even to causal-protected changes (it's additive, not a why)
+    expect(byId.C2.apiImpact).toEqual({ breaking: false, text: 'Derived call-site update.' });
+    expect(byId.C2.whySource).toBe('causal'); // why still protected
+    expect(byId.C3.apiImpact).toBeUndefined();
+  });
+
   it('does not mutate the input changeset', () => {
     const before = JSON.stringify(base);
     mergeNarration(base, { why: { C1: { text: 'x', source: 'pr' } }, roles: {} });
