@@ -1,4 +1,5 @@
 import { validateChangeset } from './analyzer/assemble.mjs';
+import { isMain } from './is-main.mjs';
 
 // Apply LLM-produced narration to a changeset, enforcing the why-source trust hierarchy.
 export function mergeNarration(changeset, narration) {
@@ -24,7 +25,7 @@ export function mergeNarration(changeset, narration) {
 }
 
 // CLI: node merge-narration.mjs <changeset.json> <narration.json> [out.json]
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const { readFileSync, writeFileSync } = await import('node:fs');
   const [csPath, narrPath, outPath = csPath] = process.argv.slice(2);
   if (!csPath || !narrPath) {

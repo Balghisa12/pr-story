@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { analyzePr, getBlastRadius, postReviewPreview } from './tools.mjs';
+import { isMain } from './is-main.mjs';
 
 const asText = (obj) => ({ content: [{ type: 'text', text: JSON.stringify(obj, null, 2) }] });
 
@@ -43,7 +44,7 @@ export function buildServer() {
 }
 
 // stdio entry when run directly (e.g. by .mcp.json)
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const { StdioServerTransport } = await import('@modelcontextprotocol/sdk/server/stdio.js');
   await buildServer().connect(new StdioServerTransport());
 }
