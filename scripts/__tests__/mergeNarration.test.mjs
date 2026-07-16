@@ -72,3 +72,55 @@ describe('mergeNarration', () => {
     expect(() => mergeNarration(base, { why: { C1: { text: 'x', source: 'BOGUS' } }, roles: {} })).toThrow();
   });
 });
+
+const withFindings = {
+  ...base,
+  changes: [
+    { ...base.changes[0], impacted: ['src/b.ts'], apiImpact: { breaking: true, text: '' } },
+    base.changes[1], base.changes[2],
+  ],
+  findings: [
+    { id: 'F1', kind: 'contract-delta', source: 'deterministic', changeId: 'C1', node: 'a', severity: 'high', confidence: 'high', title: 'f contract broke', evidence: [{ file: 'src/a.ts', line: 1, snippet: [] }], detail: { kind: 'contract-delta', was: '(a)', now: '(a,b)', breaking: true } },
+  ],
+};
+
+describe('mergeNarration — findings', () => {
+  it('attaches a Tier-A explanation by id (text only)', () => {
+    const out = mergeNarration(withFindings, { findingExplanations: { F1: 'Callers passing one arg now under-supply.' } });
+    expect(out.findings.find((f) => f.id === 'F1').explanation).toMatch(/under-supply/);
+  });
+
+  it('ignores an attempt to change a deterministic finding severity via explanation map', () => {
+    const out = mergeNarration(withFindings, { findingExplanations: { F1: 'x' } });
+    expect(out.findings.find((f) => f.id === 'F1').severity).toBe('high'); // unchanged
+  });
+
+  it('preserves analyzer breaking, taking only text from narration apiImpact', () => {
+    const out = mergeNarration(withFindings, { apiImpact: { C1: { breaking: false, text: 'Adds currency.' } } });
+    const c1 = out.changes.find((c) => c.id === 'C1');
+    expect(c1.apiImpact).toEqual({ breaking: true, text: 'Adds currency.' }); // breaking NOT overridden
+  });
+
+  it('admits a grounded Tier-B regression', () => {
+    const out = mergeNarration(withFindings, {
+      regressions: [{ probeChangeId: 'C1', node: 'a', severity: 'high', title: 'Under-charges', evidence: [{ file: 'src/b.ts', line: 4, snippet: [] }], explanation: 'b passes no currency.' }],
+    });
+    const reg = out.findings.find((f) => f.kind === 'behavioural-regression');
+    expect(reg.source).toBe('inferred');
+    expect(reg.evidence[0].file).toBe('src/b.ts');
+  });
+
+  it('drops a Tier-B regression that cites a file outside the probe', () => {
+    const out = mergeNarration(withFindings, {
+      regressions: [{ probeChangeId: 'C1', node: 'a', severity: 'high', title: 'x', evidence: [{ file: 'src/NOT-A-CONSUMER.ts', line: 1, snippet: [] }], explanation: 'y' }],
+    });
+    expect(out.findings.some((f) => f.kind === 'behavioural-regression')).toBe(false);
+  });
+
+  it('drops a Tier-B regression referencing an unknown probe', () => {
+    const out = mergeNarration(withFindings, {
+      regressions: [{ probeChangeId: 'C999', node: 'a', severity: 'high', title: 'x', evidence: [{ file: 'src/b.ts', line: 1, snippet: [] }], explanation: 'y' }],
+    });
+    expect(out.findings.some((f) => f.kind === 'behavioural-regression')).toBe(false);
+  });
+});
