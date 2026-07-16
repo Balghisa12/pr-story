@@ -1,7 +1,14 @@
 import { Node } from 'ts-morph';
 
+// ts-morph prints imported types as `import("/abs/path/to/mod").Name`. The absolute
+// path is machine-specific (and, for temp-dir projects, non-deterministic), so strip the
+// qualifier down to the bare type name — deterministic and readable.
+function stripImportQualifiers(t) {
+  return t.replace(/import\("[^"]*"\)\./g, '');
+}
+
 function safeTypeText(getter) {
-  try { const t = getter(); return t && t.length ? t : 'unknown'; } catch { return 'unknown'; }
+  try { const t = getter(); return t && t.length ? stripImportQualifiers(t) : 'unknown'; } catch { return 'unknown'; }
 }
 
 // Collect thrown expression texts inside a declaration body (best-effort).
