@@ -5,11 +5,20 @@ import { FileDrawer } from './FileDrawer';
 import { sampleChangeset } from '../sample/changeset.sample';
 
 describe('FileDrawer', () => {
-  it('shows a placeholder when role is null and lists touched lines', () => {
+  it('shows the file role and lists touched lines', () => {
     render(<FileDrawer changeset={sampleChangeset} fileId="payment"
       onSelectFile={() => {}} onSelectChange={() => {}} onClose={() => {}} />);
-    expect(screen.getByText(/not yet generated/i)).toBeInTheDocument();
+    expect(screen.getByText(/payment orchestration/i)).toBeInTheDocument();
     expect(screen.getByText(/dedup guard/)).toBeInTheDocument();
+  });
+
+  it('falls back to a kind-based role when none is narrated', () => {
+    const noRole = structuredClone(sampleChangeset);
+    noRole.files.payment.role = null;
+    render(<FileDrawer changeset={noRole} fileId="payment"
+      onSelectFile={() => {}} onSelectChange={() => {}} onClose={() => {}} />);
+    expect(screen.getByText(/service module/i)).toBeInTheDocument();
+    expect(screen.queryByText(/not yet generated/i)).not.toBeInTheDocument();
   });
 
   it('navigates to a correlated file when a calledBy item is clicked', async () => {

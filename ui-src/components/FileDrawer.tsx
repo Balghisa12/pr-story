@@ -1,5 +1,17 @@
 import type { Change, Changeset } from '../../schema/types';
 
+// Deterministic role fallback from the file's kind, so a drawer is never empty even before
+// (or without) LLM narration. A narrated file.role always takes precedence.
+const KIND_ROLE: Record<string, string> = {
+  route: 'HTTP route handler — an entry point into the app.',
+  entry: 'Application entry point.',
+  job: 'Background job / worker.',
+  service: 'Service module — business logic.',
+  db: 'Data-access layer (repository / model / query).',
+  test: 'Test coverage for this area.',
+  migration: 'Database migration.',
+};
+
 function Group({
   title, ids, prefix, labelFor, onClick,
 }: {
@@ -68,14 +80,8 @@ export function FileDrawer({
       <div className="mono" style={{ fontSize: 13, marginTop: 12, color: 'var(--fg)', fontWeight: 500 }}>{file.name}</div>
       <div className="mono" style={{ fontSize: 11, color: 'var(--fg-mute)', marginTop: 2, wordBreak: 'break-all' }}>{file.path}</div>
 
-      <p
-        className="display"
-        style={{
-          margin: '14px 0 0', fontSize: 14.5, lineHeight: 1.5,
-          color: file.role ? 'var(--fg-dim)' : 'var(--fg-mute)', fontStyle: file.role ? 'normal' : 'italic',
-        }}
-      >
-        {file.role ?? 'Role not yet generated — the narration step fills this in.'}
+      <p className="display" style={{ margin: '14px 0 0', fontSize: 14.5, lineHeight: 1.5, color: 'var(--fg-dim)' }}>
+        {file.role ?? KIND_ROLE[file.kind] ?? 'Source module in the codebase.'}
       </p>
 
       {impactHere.length > 0 && cur && (
