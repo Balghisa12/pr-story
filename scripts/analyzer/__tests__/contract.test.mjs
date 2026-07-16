@@ -38,3 +38,44 @@ describe('findings schema', () => {
     expect(() => validateChangeset(cs)).toThrow();
   });
 });
+
+import { Project, SyntaxKind } from 'ts-morph';
+import { fingerprint, diffContract } from '../contract.mjs';
+
+function fnDecl(code) {
+  const p = new Project({ useInMemoryFileSystem: true });
+  const sf = p.createSourceFile('/x.ts', code);
+  return sf.getFunctions()[0];
+}
+
+describe('contract fingerprint + diff', () => {
+  it('detects an added required param as breaking', () => {
+    const was = fingerprint(fnDecl('export function f(a: number): number { return a; }'));
+    const now = fingerprint(fnDecl('export function f(a: number, b: number): number { return a; }'));
+    const d = diffContract(was, now);
+    expect(d.changed).toBe(true);
+    expect(d.breaking).toBe(true);
+  });
+
+  it('treats an added optional param as changed but non-breaking', () => {
+    const was = fingerprint(fnDecl('export function f(a: number): number { return a; }'));
+    const now = fingerprint(fnDecl('export function f(a: number, b?: number): number { return a; }'));
+    const d = diffContract(was, now);
+    expect(d.changed).toBe(true);
+    expect(d.breaking).toBe(false);
+  });
+
+  it('reports no change for identical signatures', () => {
+    const was = fingerprint(fnDecl('export function f(a: number): number { return a; }'));
+    const now = fingerprint(fnDecl('export function f(a: number): number { return a + 0; }'));
+    expect(diffContract(was, now).changed).toBe(false);
+  });
+
+  it('flags an added throw as breaking', () => {
+    const was = fingerprint(fnDecl('export function f(a: number): number { return a; }'));
+    const now = fingerprint(fnDecl('export function f(a: number): number { if (a < 0) throw new RangeError("neg"); return a; }'));
+    const d = diffContract(was, now);
+    expect(d.changed).toBe(true);
+    expect(d.breaking).toBe(true);
+  });
+});
