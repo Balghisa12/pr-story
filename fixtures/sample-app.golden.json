@@ -358,7 +358,11 @@
           "checkout",
           "payment"
         ]
-      ]
+      ],
+      "apiImpact": {
+        "breaking": true,
+        "text": ""
+      }
     },
     {
       "id": "C1",
@@ -745,6 +749,91 @@
         "paymentTest"
       ],
       "edges": []
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "kind": "contract-delta",
+      "source": "deterministic",
+      "changeId": "C4",
+      "node": "payment",
+      "severity": "high",
+      "confidence": "high",
+      "title": "processPayment contract broke",
+      "evidence": [
+        {
+          "file": "src/services/payment.ts",
+          "line": 7,
+          "snippet": [
+            {
+              "t": "add",
+              "text": "export async function processPayment(order: Order, idempotencyKey: string): Promise<Charge> {",
+              "n": 7
+            }
+          ]
+        }
+      ],
+      "detail": {
+        "kind": "contract-delta",
+        "was": "(order: Order): Promise<Charge>",
+        "now": "(order: Order, idempotencyKey: string): Promise<Charge>",
+        "breaking": true
+      }
+    },
+    {
+      "id": "F2",
+      "kind": "coverage-gap",
+      "source": "deterministic",
+      "changeId": "C1",
+      "node": "retryJob",
+      "severity": "low",
+      "confidence": "high",
+      "title": "retryCharge has no referencing test",
+      "evidence": [
+        {
+          "file": "src/jobs/retry.job.ts",
+          "line": 3,
+          "snippet": [
+            {
+              "t": "add",
+              "text": "export async function retryCharge(order: Order) {",
+              "n": 3
+            }
+          ]
+        }
+      ],
+      "detail": {
+        "kind": "coverage-gap",
+        "state": "never-tested"
+      }
+    },
+    {
+      "id": "F3",
+      "kind": "coverage-gap",
+      "source": "deterministic",
+      "changeId": "C2",
+      "node": "checkout",
+      "severity": "low",
+      "confidence": "high",
+      "title": "checkoutHandler has no referencing test",
+      "evidence": [
+        {
+          "file": "src/routes/checkout.ts",
+          "line": 4,
+          "snippet": [
+            {
+              "t": "add",
+              "text": "export async function checkoutHandler(order: Order) {",
+              "n": 4
+            }
+          ]
+        }
+      ],
+      "detail": {
+        "kind": "coverage-gap",
+        "state": "never-tested"
+      }
     }
   ]
 }
