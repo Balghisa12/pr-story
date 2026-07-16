@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 
-export function runGit(repo, args) {
-  return execFileSync('git', args, { cwd: repo, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+export function runGit(repo, args, opts = {}) {
+  return execFileSync('git', args, { cwd: repo, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...opts });
 }
 
 export function gitDiff(repo, base, head) {
@@ -19,7 +19,7 @@ export function currentBranch(repo) {
 // File contents at a revision, or '' if the path does not exist there.
 export function gitShowFile(repo, ref, relPath) {
   try {
-    return runGit(repo, ['show', `${ref}:${relPath}`]);
+    return runGit(repo, ['show', `${ref}:${relPath}`], { stdio: ['ignore', 'pipe', 'ignore'] });
   } catch {
     return '';
   }
