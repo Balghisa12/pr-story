@@ -1,7 +1,7 @@
 ---
 name: pr-review
 description: Grounded, visual review of a pull request or working diff. Runs the analyzer to build a changeset (what each change does, why, and its blast radius), then narrates the why/role. Use when the user asks to review, walk through, or explain a PR or diff.
-allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/analyze.mjs *), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/merge-narration.mjs *), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/serve.mjs *), mcp__plugin_pr-walkthrough_analyzer__analyze_pr, mcp__plugin_pr-walkthrough_analyzer__get_blast_radius
+allowed-tools: Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/pr-checkout.mjs *), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/analyze.mjs *), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/merge-narration.mjs *), Bash(node ${CLAUDE_PLUGIN_ROOT}/scripts/serve.mjs *), mcp__plugin_pr-walkthrough_analyzer__analyze_pr, mcp__plugin_pr-walkthrough_analyzer__get_blast_radius
 argument-hint: "[base-ref]"
 ---
 
@@ -12,6 +12,14 @@ Produce a grounded walkthrough of a change: **what** each change does, **why** i
 The analyzer gives you the *structure* (change units, causal graph, blast radius). **The core of this skill is the narration you write: a human-readable `why` for each change and a one-line `role` for each file.** A walkthrough served *without* narration shows empty/placeholder "why" panels and no file roles — it is not useful.
 
 **Do every step below, in order. Do NOT launch the UI (step 5) until narration has been written and merged (steps 3–4).**
+
+## Reviewing a specific PR
+
+If the user gives a **PR number, branch, or GitHub PR URL** and the current directory is a local clone of that repo with `gh` authenticated, check it out first:
+
+    node "${CLAUDE_PLUGIN_ROOT}/scripts/pr-checkout.mjs" . <pr-number | branch | url>
+
+Then continue from step 1 with `--repo .` — the analyzer auto-resolves the base as the merge-base against the default branch, so you get exactly the PR's changes. (Requires `gh auth status` OK; the analyzer reads the repo's source + `node_modules`, so a full local clone is needed — a diff/URL alone is not enough for the ts-morph analysis.)
 
 ## Steps (all required, in order)
 
