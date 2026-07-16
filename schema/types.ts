@@ -87,6 +87,7 @@ export interface Pr {
   title: string;
   branch: string;
   description: string;
+  summary?: string | null; // optional LLM overview of what the PR does + the behaviour change
 }
 
 export interface Changeset {

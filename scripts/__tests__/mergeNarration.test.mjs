@@ -57,6 +57,11 @@ describe('mergeNarration', () => {
     expect(byId.C3.apiImpact).toBeUndefined();
   });
 
+  it('applies an optional PR-level summary', () => {
+    const out = mergeNarration(base, { prSummary: 'This PR makes charges idempotent.' });
+    expect(out.pr.summary).toBe('This PR makes charges idempotent.');
+  });
+
   it('does not mutate the input changeset', () => {
     const before = JSON.stringify(base);
     mergeNarration(base, { why: { C1: { text: 'x', source: 'pr' } }, roles: {} });

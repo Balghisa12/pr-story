@@ -133,7 +133,8 @@
         "number": { "type": "integer" },
         "title": { "type": "string" },
         "branch": { "type": "string" },
-        "description": { "type": "string" }
+        "description": { "type": "string" },
+        "summary": { "type": ["string", "null"] }
       }
     },
     "graph": {

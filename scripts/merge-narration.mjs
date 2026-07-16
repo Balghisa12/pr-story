@@ -28,6 +28,9 @@ export function mergeNarration(changeset, narration) {
     if (cs.files[fileId]) cs.files[fileId].role = role;
   }
 
+  // PR-level overview (what the PR does + the behaviour change), shown in the overview panel.
+  if (narration?.prSummary != null) cs.pr.summary = narration.prSummary;
+
   validateChangeset(cs); // throws on any contract violation (e.g. bad whySource enum)
   return cs;
 }

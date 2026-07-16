@@ -54,6 +54,14 @@ describe('App shell', () => {
     expect(screen.getByTestId('app-root')).toHaveAttribute('data-current-change', 'C1');
   });
 
+  it('renders a PR overview with the summary and collapses it', async () => {
+    render(<App changeset={sampleChangeset} />);
+    const user = userEvent.setup();
+    expect(screen.getByTestId('overview')).toHaveTextContent(/makes checkout charges idempotent/i);
+    await user.click(screen.getByTestId('overview-toggle'));
+    expect(screen.getByTestId('overview')).not.toHaveTextContent(/makes checkout charges idempotent/i);
+  });
+
   it('renders a PR header with the number and title', () => {
     render(<App changeset={sampleChangeset} />);
     const header = screen.getByTestId('pr-header');

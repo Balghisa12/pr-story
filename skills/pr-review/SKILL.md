@@ -28,6 +28,7 @@ The analyzer gives you the *structure* (change units, causal graph, blast radius
 3. **Write `narration.json`.** Create a file of this shape:
 
        {
+         "prSummary": "2–4 sentences: what the PR does + the behaviour change + biggest risk",
          "why":       { "<changeId>": { "text": "…", "source": "pr" | "commit" }, … },
          "roles":     { "<fileId>":  "one line", … },
          "apiImpact": { "<changeId>": { "breaking": true|false, "text": "…" }, … },
@@ -35,6 +36,7 @@ The analyzer gives you the *structure* (change units, causal graph, blast radius
          "risks":     { "<changeId>": [ { "node": "<fileId>", "severity": "high"|"medium"|"low", "note": "…" }, … ], … }
        }
 
+   - `prSummary` (recommended): 2–4 sentences shown as the **PR overview** — the first thing the reviewer reads. What the PR does overall, the behaviour change it introduces, and the biggest risk. Ground it in the PR description + the changes.
    - Write a `why` for **every `primary` and every `inferred` change** — do NOT keep the placeholder commit-subject text. One or two sentences: what the change does and *why*, grounded in the diff / PR / commit.
    - `source`: `"pr"` when the PR description explains it, `"commit"` when the commit message does. For **`inferred`** changes write an explicit guess and label it unverified (e.g. "Likely … — verify."); the merge forces `source:"inferred"` regardless, so never dress a guess up as pr/commit.
    - Do **not** write entries for `derived` (`causal`) changes — the analyzer already traced those and the merge ignores narration for them.

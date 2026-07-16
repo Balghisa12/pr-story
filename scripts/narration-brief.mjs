@@ -18,6 +18,9 @@ export function buildNarrationBrief(changeset) {
   p('GROUND EVERYTHING in the diff, PR description, and commit messages. Never invent a motive; if you are not sure, mark it inferred and say "verify". Be specific — name the actual symbols, lines, and downstream functions, not vague summaries.');
   p();
 
+  p('## prSummary — the FIRST thing the reviewer reads. 2–4 sentences: what this PR does overall, the behaviour change it introduces, and the single biggest risk. Grounded in the PR description + the changes below.');
+  p();
+
   p('## why — one per change below (replace any placeholder commit-subject text):');
   if (needWhy.length) {
     for (const c of needWhy) {

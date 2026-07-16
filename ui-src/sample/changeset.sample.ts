@@ -11,6 +11,8 @@ export const sampleChangeset: Changeset = {
     description:
       'Retried checkout requests re-ran the charge, double-billing customers. ' +
       'processPayment now takes an idempotencyKey and dedups on it.',
+    summary:
+      'Makes checkout charges idempotent. processPayment gains a required idempotencyKey and dedups on it, so a retried POST /checkout — or the retry job — can no longer double-charge a customer. The signature change ripples to both call sites (checkout route and retry job); the main risk is retry jobs enqueued before this deploy, which carry no key and would skip the guard.',
   },
   graph: {
     nodes: [

@@ -14,6 +14,7 @@ describe('buildNarrationBrief', () => {
 
     // the four sections + the grounding rule are present
     expect(brief).toMatch(/GROUND EVERYTHING/);
+    expect(brief).toMatch(/## prSummary/);
     expect(brief).toMatch(/## why/);
     expect(brief).toMatch(/## apiImpact/);
     expect(brief).toMatch(/## risks/);

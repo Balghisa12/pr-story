@@ -6,6 +6,7 @@ import { CodeView } from './components/CodeView';
 import { Explanation } from './components/Explanation';
 import { FileDrawer } from './components/FileDrawer';
 import { MiniGraph } from './components/MiniGraph';
+import { OverviewBar } from './components/OverviewBar';
 
 export function fileIdByPath(changeset: Changeset, path: string): string | null {
   const bare = path.split(':')[0];
@@ -122,6 +123,7 @@ export function App({ changeset }: { changeset: Changeset }) {
           <span className="eyebrow" style={{ letterSpacing: '.1em' }}>← → navigate · esc close</span>
         </div>
       </header>
+      <OverviewBar changeset={changeset} currentChangeId={currentChangeId} onSelectChange={setCurrentChangeId} />
       <div className="grid">
       <div className="col" data-testid="spine">
         <CausalSpine changes={ordered} currentId={currentChangeId} onSelect={setCurrentChangeId} />
