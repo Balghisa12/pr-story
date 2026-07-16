@@ -1,6 +1,8 @@
 import { Node, SyntaxKind } from 'ts-morph';
 import { loadBaseProject } from './baseProject.mjs';
 import { fingerprint, diffContract } from './contract.mjs';
+import { classifyKind } from './classify.mjs';
+import { gitShowFile } from './git.mjs';
 
 export function relOf(repo, sf) { return sf.getFilePath().slice(repo.length + 1); }
 
@@ -194,4 +196,76 @@ export function detectUnupdatedCallers(ctx) {
     }
   }
   return out;
+}
+
+// Is `decl` referenced from any test file in the head project?
+function referencedByTest(decl, repo) {
+  if (!decl || typeof decl.findReferences !== 'function') return false;
+  for (const r of decl.findReferences()) {
+    for (const ref of r.getReferences()) {
+      if (ref.isDefinition()) continue;
+      if (classifyKind(relOf(repo, ref.getNode().getSourceFile())) === 'test') return true;
+    }
+  }
+  return false;
+}
+
+export function detectCoverageGaps(ctx) {
+  const { repo, base, changes, graph, fileDiffs } = ctx;
+  const out = [];
+
+  // never-tested: a changed/new exported symbol with no referencing test.
+  for (const c of changes) {
+    if (classifyKind(c.file) === 'test') continue;
+    const sf = sfForChange(ctx, c);
+    const decl = declFor(sf, c.symbol);
+    if (!decl || !decl.isExported?.()) continue;
+    if (referencedByTest(decl, repo)) continue;
+    const line = sf.getLineAndColumnAtPos(decl.getStart()).line;
+    out.push({
+      kind: 'coverage-gap',
+      source: 'deterministic',
+      changeId: c.id,
+      node: nodeIdFor(graph, c.file),
+      severity: 'low',
+      confidence: 'high',
+      title: `${c.symbol.replace(/\(\)$/, '')} has no referencing test`,
+      evidence: [{ file: c.file, line, snippet: lineSnippet(sf, line) }],
+      detail: { kind: 'coverage-gap', state: 'never-tested' },
+    });
+  }
+
+  // test-removed: a deleted test file (base content) that referenced a symbol still in the changeset.
+  const deletedTests = fileDiffs.filter((fd) => fd.status === 'D' && classifyKind(fd.path) === 'test');
+  for (const fd of deletedTests) {
+    const baseText = gitShowFile(repo, base, fd.path);
+    if (!baseText) continue;
+    for (const c of changes) {
+      const bare = c.symbol.replace(/\(\)$/, '');
+      if (!baseText.includes(bare)) continue; // cheap substring heuristic (flagged: not AST)
+      out.push({
+        kind: 'coverage-gap',
+        source: 'deterministic',
+        changeId: c.id,
+        node: nodeIdFor(graph, c.file),
+        severity: 'medium',
+        confidence: 'medium',
+        title: `Test for ${bare} was removed (${fd.path.split('/').pop()})`,
+        evidence: [{ file: fd.path, line: 1, snippet: [{ t: 'del', text: `// removed test referencing ${bare}`, n: null }] }],
+        detail: { kind: 'coverage-gap', state: 'test-removed' },
+      });
+    }
+  }
+  return out;
+}
+
+// Bump a coverage gap when the same change also has a contract-delta / side-effect / unupdated-caller.
+export function escalateCoverage(findings) {
+  const heavy = new Set(findings.filter((f) => f.kind === 'contract-delta' || f.kind === 'side-effect' || f.kind === 'unupdated-caller').map((f) => f.changeId));
+  for (const f of findings) {
+    if (f.kind === 'coverage-gap' && heavy.has(f.changeId) && f.severity === 'low') {
+      f.severity = 'medium';
+      f.title = `Behaviour changed but ${f.title}`;
+    }
+  }
 }

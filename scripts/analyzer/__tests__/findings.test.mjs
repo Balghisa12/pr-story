@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { buildFindingsRepo } from './findingsRepo.mjs';
 import { runAnalyzer } from '../../analyze.mjs';
-import { detectContractDeltas, detectSideEffects, detectUnupdatedCallers } from '../findings.mjs';
+import { detectContractDeltas, detectSideEffects, detectUnupdatedCallers, detectCoverageGaps, escalateCoverage } from '../findings.mjs';
 import { loadProject } from '../project.mjs';
 import { parseDiff } from '../diff.mjs';
 import { gitDiff } from '../git.mjs';
@@ -89,5 +89,24 @@ describe('detectUnupdatedCallers (unit)', () => {
     const ctx = analyzeCtx(repo);
     const found = detectUnupdatedCallers(ctx);
     expect(found.some((f) => f.evidence.some((e) => e.file === 'src/invoice.ts'))).toBe(false);
+  });
+});
+
+describe('detectCoverageGaps (unit)', () => {
+  it('flags the brand-new exported computeTax as never-tested', () => {
+    repo = buildFindingsRepo();
+    const ctx = analyzeCtx(repo);
+    const gaps = detectCoverageGaps(ctx);
+    const g = gaps.find((f) => f.title.includes('computeTax'));
+    expect(g).toBeTruthy();
+    expect(g.detail.state).toBe('never-tested');
+  });
+
+  it('escalates a coverage gap that coincides with another finding on the same change', () => {
+    const cov = { kind: 'coverage-gap', changeId: 'C9', severity: 'low', title: 'x untested', detail: { kind: 'coverage-gap', state: 'never-tested' } };
+    const other = { kind: 'side-effect', changeId: 'C9' };
+    escalateCoverage([cov, other]);
+    expect(cov.severity).toBe('medium');
+    expect(cov.title).toMatch(/untested/i);
   });
 });
