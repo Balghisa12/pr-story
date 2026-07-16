@@ -7,35 +7,42 @@ import { sampleChangeset } from '../sample/changeset.sample';
 const c1 = sampleChangeset.changes.find((c) => c.id === 'C1')!;
 
 describe('MiniGraph', () => {
-  it('renders a node for every graph node and marks the focus', () => {
+  it('renders only the change subgraph (focus + blast radius), not the whole file graph', () => {
     render(
       <MiniGraph graph={sampleChangeset.graph} focus={c1.focus}
         highlightNodes={c1.nodes} highlightEdges={c1.edges} onSelectFile={() => {}} />,
     );
-    for (const n of sampleChangeset.graph.nodes) {
-      expect(screen.getByTestId(`node-${n.id}`)).toBeInTheDocument();
+    for (const id of c1.nodes) {
+      expect(screen.getByTestId(`node-${id}`)).toBeInTheDocument();
     }
+    // 'tests' is in the full graph but not in C1's neighbourhood → must NOT render
+    expect(screen.queryByTestId('node-tests')).toBeNull();
     expect(screen.getByTestId('node-payment')).toHaveAttribute('data-focus', 'true');
   });
 
-  it('dims nodes that are not highlighted for the current change', () => {
+  it('colours a risk node red', () => {
     render(
       <MiniGraph graph={sampleChangeset.graph} focus={c1.focus}
-        highlightNodes={c1.nodes} highlightEdges={c1.edges} onSelectFile={() => {}} />,
+        highlightNodes={c1.nodes} highlightEdges={c1.edges} riskNodes={['retryJob']} onSelectFile={() => {}} />,
     );
-    // 'tests' is not in C1.nodes → dimmed.
-    expect(screen.getByTestId('node-tests')).toHaveAttribute('data-dim', 'true');
-    expect(screen.getByTestId('node-payment')).toHaveAttribute('data-dim', 'false');
+    expect(screen.getByTestId('node-retryJob')).toHaveAttribute('data-risk', 'true');
   });
 
   it('highlights an edge even when given in reversed endpoint order', () => {
     render(
-      <MiniGraph graph={sampleChangeset.graph} focus="payment" highlightNodes={[]}
-        // graph.edges lists ['checkout','payment']; pass it reversed.
+      <MiniGraph graph={sampleChangeset.graph} focus="payment" highlightNodes={['checkout']}
         highlightEdges={[['payment', 'checkout']]} onSelectFile={() => {}} />,
     );
     expect(screen.getByTestId('edge-checkout-payment')).toHaveAttribute('data-hot', 'true');
-    expect(screen.getByTestId('edge-tests-payment')).toHaveAttribute('data-hot', 'false');
+  });
+
+  it('shows a placeholder (no SVG nodes) when the change has no downstream impact', () => {
+    render(
+      <MiniGraph graph={sampleChangeset.graph} focus="payment" highlightNodes={[]}
+        highlightEdges={[]} onSelectFile={() => {}} />,
+    );
+    expect(screen.getByTestId('graph-empty')).toBeInTheDocument();
+    expect(screen.queryByTestId('node-payment')).toBeNull();
   });
 
   it('calls onSelectFile when a node is clicked', async () => {
