@@ -12,7 +12,8 @@ export function buildServer() {
     'analyze_pr',
     {
       title: 'Analyze PR',
-      description: 'Run the analyzer on a repo diff (base..head) and write changeset.json. Returns the path and a summary.',
+      description:
+        'START HERE to review a PR/diff. Runs ts-morph over the diff (base..head) → writes changeset.json (change units, causal graph, blast radius, reachability) and returns { changesetPath, summary, guidance }. `guidance` is a narration brief naming the exact changes that still need a grounded `why`, the changes to assess for API/behaviour impact, the specific downstream files to check for behavioural risk, and the files needing a role — follow it, then merge the narration.',
       inputSchema: { repo: z.string(), base: z.string().optional(), head: z.string().optional(), out: z.string().optional() },
     },
     async (args) => asText(analyzePr(args)),
@@ -22,7 +23,8 @@ export function buildServer() {
     'get_blast_radius',
     {
       title: 'Get blast radius',
-      description: 'Return impacted files, entry points, and correlated changes for a change id in a changeset.',
+      description:
+        "For a change id, return the files it impacts, the entry points it is reachable from, and correlated changes — use it to ground a behavioural-risk or API-impact assessment (which downstream code could break or change behaviour).",
       inputSchema: { changesetPath: z.string(), changeId: z.string() },
     },
     async (args) => asText(getBlastRadius(args)),

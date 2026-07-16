@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { runAnalyzer } from './analyze.mjs';
+import { buildNarrationBrief } from './narration-brief.mjs';
 
 function summarize(cs) {
   const byType = { primary: 0, derived: 0, inferred: 0 };
@@ -13,7 +14,9 @@ function summarize(cs) {
 
 export function analyzePr({ repo, base, head = 'HEAD', out }) {
   const { changeset, out: writtenPath } = runAnalyzer({ repo, base, head, out, write: true });
-  return { changesetPath: writtenPath, summary: summarize(changeset) };
+  // `guidance` carries the narration brief so the model knows exactly what to fill next,
+  // even when analyze_pr is called outside the skill.
+  return { changesetPath: writtenPath, summary: summarize(changeset), guidance: buildNarrationBrief(changeset) };
 }
 
 export function getBlastRadius({ changesetPath, changeId }) {

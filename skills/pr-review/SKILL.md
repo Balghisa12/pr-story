@@ -21,6 +21,8 @@ The analyzer gives you the *structure* (change units, causal graph, blast radius
 
    Pass `--base <ref> --head <ref>` if the user named refs (default base = merge-base against the default branch). This writes `changeset.json`. It pre-fills each `primary` change's `why` with the **commit subject as a placeholder** (so every primary change looks identical) and leaves every file `role` `null` — you replace/fill these next.
 
+   The analyzer also prints a **narration brief** — a checklist computed from *this* diff naming the exact changes that need a `why`, the changes to assess for API/behaviour impact, the specific downstream files to check for behavioural risk, and the files needing a `role`. **Use it as your work-list for step 3** (the `analyze_pr` MCP tool returns the same brief in its `guidance` field).
+
 2. **Read the ground truth.** Read `changeset.json` in full, plus the real diff (`git diff <base>..<head>`), the PR description if available, and the commit message(s). Understand the whole goal and the causal graph (primary changes → their derived ripples).
 
 3. **Write `narration.json`.** Create a file of this shape:
@@ -52,6 +54,16 @@ The analyzer gives you the *structure* (change units, causal graph, blast radius
        node "${CLAUDE_PLUGIN_ROOT}/scripts/serve.mjs" --changeset changeset.json --open
 
    Serves the built UI + `changeset.json` and opens the browser (runs until Ctrl-C). In a dev checkout, run `npm run build` first if `ui/` is missing.
+
+## What good looks like
+
+Ground every field in evidence and be specific — name the actual symbols, lines, and downstream functions. Compare:
+
+- **why** — ✅ *"Adds an `idempotencyKey` param and dedups on it so a retried `POST /checkout` can't double-charge (the bug in the PR description)."*  ❌ *"Updates the processPayment function."* (vague, ungrounded)
+- **apiImpact** — ✅ *`breaking: true` — "processPayment now requires idempotencyKey; the two in-repo call sites are updated here, but any out-of-tree caller breaks."*  ❌ *"Changes the API."* (no specifics, no breaking judgment)
+- **risk** — ✅ *`{ node: "retryJob", severity: "high" }` — "retryCharge passes job.idempotencyKey, but jobs enqueued before this deploy have none → they pass undefined, skip the guard, and double-charge on retry."*  ❌ a low-signal *"this might affect other files."*
+
+If you cannot point to a line in the diff, a sentence in the PR, or a commit message for a claim, either mark it `inferred` and say "verify", or leave it out.
 
 ## Definition of done (check before launching)
 

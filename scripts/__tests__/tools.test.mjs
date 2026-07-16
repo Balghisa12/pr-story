@@ -11,9 +11,11 @@ describe('analyzePr', () => {
   it('writes a changeset and returns a summary', () => {
     repo = buildFixtureRepo();
     const out = join(repo.dir, 'changeset.json');
-    const { changesetPath, summary } = analyzePr({ repo: repo.dir, base: repo.base, head: repo.head, out });
+    const { changesetPath, summary, guidance } = analyzePr({ repo: repo.dir, base: repo.base, head: repo.head, out });
     expect(changesetPath).toBe(out);
     expect(summary.total).toBeGreaterThan(0);
+    expect(typeof guidance).toBe('string');
+    expect(guidance).toMatch(/## why/);
     expect(summary.byType.primary).toBeGreaterThan(0);
     expect(summary.byType.derived).toBeGreaterThan(0);
     expect(summary.entryPoints).toEqual(expect.arrayContaining(['POST /checkout', 'job:retryCharge']));

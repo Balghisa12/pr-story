@@ -10,6 +10,7 @@ import { findEntryPoints } from './analyzer/entryPoints.mjs';
 import { computeReachability } from './analyzer/reachability.mjs';
 import { headProvenance, applyCommitProvenance } from './analyzer/provenance.mjs';
 import { assembleChangeset } from './analyzer/assemble.mjs';
+import { buildNarrationBrief } from './narration-brief.mjs';
 import { isMain } from './is-main.mjs';
 
 function defaultBase(repo, head) {
@@ -65,6 +66,7 @@ function parseArgs(argv) {
 if (isMain(import.meta.url)) {
   const a = parseArgs(process.argv.slice(2));
   if (!a.repo) { console.error('usage: node scripts/analyze.mjs --repo <path> [--base ref] [--head ref] [--out file] [--pr n]'); process.exit(1); }
-  const { out } = runAnalyzer({ repo: a.repo, base: a.base, head: a.head ?? 'HEAD', out: a.out, prNumber: Number(a.pr ?? 0), write: true });
-  console.log(`wrote ${out}`);
+  const { changeset, out } = runAnalyzer({ repo: a.repo, base: a.base, head: a.head ?? 'HEAD', out: a.out, prNumber: Number(a.pr ?? 0), write: true });
+  console.log(`wrote ${out}\n`);
+  console.log(buildNarrationBrief(changeset));
 }
