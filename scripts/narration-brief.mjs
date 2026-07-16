@@ -1,3 +1,26 @@
+// Deterministic "map" for Tier-B: for each change with a contract-delta or side-effect, which
+// downstream consumer files the LLM should read to judge behavioural regressions.
+export function regressionProbes(changeset, { cap = 5 } = {}) {
+  const findings = changeset?.findings ?? [];
+  const changeById = new Map((changeset?.changes ?? []).map((c) => [c.id, c]));
+  const byChange = new Map();
+  for (const f of findings) {
+    if (f.kind !== 'contract-delta' && f.kind !== 'side-effect') continue;
+    const e = byChange.get(f.changeId) ?? { contractDelta: undefined, sideEffects: [] };
+    if (f.kind === 'contract-delta') e.contractDelta = { was: f.detail.was, now: f.detail.now, breaking: f.detail.breaking };
+    if (f.kind === 'side-effect') e.sideEffects.push({ category: f.detail.category, direction: f.detail.direction });
+    byChange.set(f.changeId, e);
+  }
+  const probes = [];
+  for (const [changeId, e] of byChange) {
+    const c = changeById.get(changeId);
+    const consumerFiles = (c?.impacted ?? []).slice(0, cap);
+    if (consumerFiles.length === 0) continue; // no downstream → nothing for the LLM to inspect
+    probes.push({ changeId, symbol: c?.symbol ?? changeId, contractDelta: e.contractDelta, sideEffects: e.sideEffects, consumerFiles });
+  }
+  return probes;
+}
+
 // Build a changeset-specific narration brief: a grounded, enumerated instruction the
 // reviewing model follows to fill why / roles / apiImpact / risks / suggestions. Because it
 // is computed from THIS changeset, it names the exact changes and downstream files to assess
@@ -53,6 +76,30 @@ export function buildNarrationBrief(changeset) {
   p();
 
   p('## suggestions — optional, advisory, concrete (a better/safer/simpler approach or an edge case). Omit if nothing substantive; do not pad.');
+  p();
+
+  const findings = changeset?.findings ?? [];
+  const deterministic = findings.filter((f) => f.source === 'deterministic');
+  p('## findingExplanations — the analyzer PROVED these facts (do not restate them; explain in one sentence WHY each matters to a reviewer):');
+  if (deterministic.length) {
+    for (const f of deterministic) {
+      const ev = f.evidence?.[0];
+      p(`- ${f.id} [${f.kind} · ${f.severity} · ${f.confidence}] ${f.title}${ev ? `  (${ev.file}:${ev.line})` : ''}`);
+    }
+    p('  Return findingExplanations: { "F1": "one grounded sentence", … }. You CANNOT change severity/confidence/detail — text only.');
+  } else p('- (none)');
+  p();
+
+  const probes = regressionProbes(changeset);
+  p('## regressions — Tier B: read the ACTUAL source of the listed consumer files and report unwanted/regressed behaviour there:');
+  if (probes.length) {
+    for (const pr of probes) {
+      const cd = pr.contractDelta ? ` contract ${pr.contractDelta.was} → ${pr.contractDelta.now}` : '';
+      p(`- ${pr.changeId} ${pr.symbol}${cd} → inspect: ${pr.consumerFiles.join(', ')}`);
+    }
+    p('  Return regressions: [{ probeChangeId, node, severity, title, evidence:[{file,line,snippet}], explanation }].');
+    p('  Every evidence.file MUST be one of that probe\'s listed consumer files — you may only cite code shown to you. Ungrounded entries are dropped.');
+  } else p('- (no downstream consumers to inspect)');
   p();
 
   p('## Definition of done');
