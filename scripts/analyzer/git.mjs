@@ -15,3 +15,12 @@ export function gitShow(repo, ref, format) {
 export function currentBranch(repo) {
   return runGit(repo, ['rev-parse', '--abbrev-ref', 'HEAD']).trim();
 }
+
+// File contents at a revision, or '' if the path does not exist there.
+export function gitShowFile(repo, ref, relPath) {
+  try {
+    return runGit(repo, ['show', `${ref}:${relPath}`]);
+  } catch {
+    return '';
+  }
+}
