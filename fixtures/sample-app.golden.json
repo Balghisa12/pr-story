@@ -23,19 +23,9 @@
         "kind": "test"
       },
       {
-        "id": "paymentsRepo",
-        "label": "payments.repo.ts",
-        "kind": "db"
-      },
-      {
         "id": "retryJob",
         "label": "retry.job.ts",
         "kind": "job"
-      },
-      {
-        "id": "router",
-        "label": "router.ts",
-        "kind": "route"
       }
     ],
     "edges": [
@@ -50,14 +40,6 @@
       [
         "checkout",
         "payment"
-      ],
-      [
-        "checkout",
-        "router"
-      ],
-      [
-        "payment",
-        "paymentsRepo"
       ]
     ]
   },
@@ -79,9 +61,7 @@
           "note": "processPayment()"
         }
       ],
-      "calls": [
-        "paymentsRepo"
-      ],
+      "calls": [],
       "calledBy": [
         "paymentTest",
         "retryJob",
@@ -130,8 +110,7 @@
         }
       ],
       "calls": [
-        "payment",
-        "router"
+        "payment"
       ],
       "calledBy": [],
       "changes": [
@@ -139,8 +118,7 @@
       ],
       "reach": [
         "checkout",
-        "payment",
-        "router"
+        "payment"
       ]
     },
     "paymentTest": {
@@ -174,32 +152,6 @@
         "C6",
         "C7"
       ],
-      "reach": []
-    },
-    "paymentsRepo": {
-      "name": "payments.repo.ts",
-      "path": "src/db/payments.repo.ts",
-      "kind": "db",
-      "role": null,
-      "lines": [],
-      "calls": [],
-      "calledBy": [
-        "payment"
-      ],
-      "changes": [],
-      "reach": []
-    },
-    "router": {
-      "name": "router.ts",
-      "path": "src/routes/router.ts",
-      "kind": "route",
-      "role": null,
-      "lines": [],
-      "calls": [],
-      "calledBy": [
-        "checkout"
-      ],
-      "changes": [],
       "reach": []
     }
   },

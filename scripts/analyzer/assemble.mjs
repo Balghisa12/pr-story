@@ -22,11 +22,16 @@ export function assembleChangeset(ctx) {
   const changedFileIds = new Set(
     changes.map((c) => fileIdFor(idMap, c.file)).filter(Boolean),
   );
-  // relevant files = changed + one-hop neighbours
+  // Relevant files = changed files + the files each change actually impacts (downstream).
+  // NOT every one-hop neighbour: a widely-imported module can have hundreds of callers, which
+  // would bloat the emitted graph to thousands of nodes/edges and freeze the UI. The
+  // walkthrough only ever shows a change's own neighbourhood, so that's all we emit.
   const relevant = new Set(changedFileIds);
-  for (const id of changedFileIds) {
-    for (const n of calls[id] ?? []) relevant.add(n);
-    for (const n of calledBy[id] ?? []) relevant.add(n);
+  for (const c of changes) {
+    for (const p of reach.perChange[c.id]?.impacted ?? []) {
+      const fid = fileIdFor(idMap, p);
+      if (fid) relevant.add(fid);
+    }
   }
 
   const idToPath = Object.fromEntries(Object.entries(idMap).map(([p, id]) => [id, p]));

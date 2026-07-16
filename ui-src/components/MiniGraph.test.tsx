@@ -28,12 +28,14 @@ describe('MiniGraph', () => {
     expect(screen.getByTestId('node-retryJob')).toHaveAttribute('data-risk', 'true');
   });
 
-  it('highlights an edge even when given in reversed endpoint order', () => {
+  it("renders the change's own edges (hot) and nothing from the full graph", () => {
     render(
       <MiniGraph graph={sampleChangeset.graph} focus="payment" highlightNodes={['checkout']}
         highlightEdges={[['payment', 'checkout']]} onSelectFile={() => {}} />,
     );
-    expect(screen.getByTestId('edge-checkout-payment')).toHaveAttribute('data-hot', 'true');
+    expect(screen.getByTestId('edge-payment-checkout')).toHaveAttribute('data-hot', 'true');
+    // an edge that exists in the full graph but isn't this change's edge is not drawn
+    expect(screen.queryByTestId('edge-tests-payment')).toBeNull();
   });
 
   it('shows a placeholder (no SVG nodes) when the change has no downstream impact', () => {

@@ -21,12 +21,10 @@ describe('layoutGraph', () => {
     expect(a.positions).toEqual(b.positions);
   });
 
-  it('places the focus node at level 0 (leftmost column)', () => {
+  it('places the focus node at the centre', () => {
     const { positions } = layoutGraph(sampleChangeset.graph, 'payment', 320, 200);
-    const focusX = positions['payment'].x;
-    for (const id of Object.keys(positions)) {
-      expect(positions[id].x).toBeGreaterThanOrEqual(focusX);
-    }
+    expect(positions['payment'].x).toBeCloseTo(160);
+    expect(positions['payment'].y).toBeCloseTo(100);
   });
 
   it('handles a single-node graph without NaN and within bounds', () => {
@@ -36,10 +34,8 @@ describe('layoutGraph', () => {
     expect(p).toBeDefined();
     expect(Number.isFinite(p.x)).toBe(true);
     expect(Number.isFinite(p.y)).toBe(true);
-    expect(p.x).toBeGreaterThanOrEqual(0);
-    expect(p.x).toBeLessThanOrEqual(320);
-    expect(p.y).toBeGreaterThanOrEqual(0);
-    expect(p.y).toBeLessThanOrEqual(200);
+    expect(p.x).toBeCloseTo(160); // single node → centre
+    expect(p.y).toBeCloseTo(100);
   });
 
   it('positions a node disconnected from the focus within bounds', () => {
@@ -62,7 +58,8 @@ describe('layoutGraph', () => {
       expect(p.y).toBeGreaterThanOrEqual(0);
       expect(p.y).toBeLessThanOrEqual(200);
     }
-    // The disconnected node is bucketed at the deepest level + 1 (rightmost).
-    expect(positions['island'].x).toBeGreaterThanOrEqual(positions['b'].x);
+    // The disconnected node sits on a ring beyond 'b' — farther from the focus centre.
+    const dist = (id: string) => Math.hypot(positions[id].x - 160, positions[id].y - 100);
+    expect(dist('island')).toBeGreaterThanOrEqual(dist('b') - 1e-9);
   });
 });
