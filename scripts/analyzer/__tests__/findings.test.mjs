@@ -23,8 +23,7 @@ describe('findings fixture repo', () => {
 });
 
 describe('detectContractDeltas + detectSideEffects (via runAnalyzer)', () => {
-  it.skip('emits a breaking contract-delta for formatAmount and marks apiImpact', () => {
-    // enabled in Task 8 (detectFindings wired into assembleChangeset)
+  it('emits a breaking contract-delta for formatAmount and marks apiImpact', () => {
     repo = buildFindingsRepo();
     const cs = runAnalyzer({ repo: repo.dir, base: repo.base, head: repo.head, write: false });
     const cd = cs.findings.find((f) => f.kind === 'contract-delta' && f.title.includes('formatAmount'));
@@ -35,8 +34,7 @@ describe('detectContractDeltas + detectSideEffects (via runAnalyzer)', () => {
     expect(change.apiImpact.breaking).toBe(true);
   });
 
-  it.skip('emits env + module-state side-effects for getRate', () => {
-    // enabled in Task 8 (detectFindings wired into assembleChangeset)
+  it('emits env + module-state side-effects for getRate', () => {
     repo = buildFindingsRepo();
     const cs = runAnalyzer({ repo: repo.dir, base: repo.base, head: repo.head, write: false });
     const cats = cs.findings.filter((f) => f.kind === 'side-effect').map((f) => f.detail.category);
@@ -108,5 +106,14 @@ describe('detectCoverageGaps (unit)', () => {
     escalateCoverage([cov, other]);
     expect(cov.severity).toBe('medium');
     expect(cov.title).toMatch(/untested/i);
+  });
+});
+
+describe('findings orchestration', () => {
+  it('assigns sequential F# ids ordered by severity', () => {
+    repo = buildFindingsRepo();
+    const cs = runAnalyzer({ repo: repo.dir, base: repo.base, head: repo.head, write: false });
+    expect(cs.findings[0].id).toBe('F1');
+    expect(cs.findings.every((f, i, a) => i === 0 || (({ high: 0, medium: 1, low: 2 })[a[i - 1].severity] <= ({ high: 0, medium: 1, low: 2 })[f.severity]))).toBe(true);
   });
 });

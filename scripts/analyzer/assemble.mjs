@@ -3,6 +3,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { fileIdFor } from './ids.mjs';
+import { detectFindings } from './findings.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SCHEMA = JSON.parse(readFileSync(join(HERE, '..', '..', 'schema', 'changeset.schema.json'), 'utf8'));
@@ -115,11 +116,25 @@ export function assembleChangeset(ctx) {
     };
   });
 
+  const findings = detectFindings(ctx);
+
+  // Derive apiImpact.breaking deterministically from breaking contract-deltas (LLM writes text later).
+  const breakingByChange = new Map();
+  for (const f of findings) {
+    if (f.kind === 'contract-delta') {
+      breakingByChange.set(f.changeId, (breakingByChange.get(f.changeId) || false) || f.detail.breaking);
+    }
+  }
+  for (const c of finalChanges) {
+    if (breakingByChange.has(c.id)) c.apiImpact = { breaking: breakingByChange.get(c.id), text: '' };
+  }
+
   const changeset = {
     pr: prMeta,
     graph: { nodes, edges },
     files,
     changes: finalChanges,
+    findings,
   };
   validateChangeset(changeset);
   return changeset;

@@ -269,3 +269,20 @@ export function escalateCoverage(findings) {
     }
   }
 }
+
+export function detectFindings(ctx) {
+  const raw = [
+    ...detectContractDeltas(ctx),
+    ...detectUnupdatedCallers(ctx),
+    ...detectSideEffects(ctx),
+    ...detectCoverageGaps(ctx),
+  ];
+  escalateCoverage(raw);
+  // stable ordering: severity (high→low), then changeId, then kind
+  const rank = { high: 0, medium: 1, low: 2 };
+  raw.sort((a, b) =>
+    (rank[a.severity] - rank[b.severity]) ||
+    (a.changeId < b.changeId ? -1 : a.changeId > b.changeId ? 1 : 0) ||
+    (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : 0));
+  return raw.map((f, i) => ({ id: `F${i + 1}`, ...f }));
+}
