@@ -122,6 +122,48 @@
           ]
         }
       }
+    },
+    "evidence": {
+      "type": "object",
+      "required": ["file", "line", "snippet"],
+      "additionalProperties": false,
+      "properties": {
+        "file": { "type": "string" },
+        "line": { "type": "integer" },
+        "snippet": { "type": "array", "items": { "$ref": "#/$defs/diffLine" } }
+      }
+    },
+    "findingDetail": {
+      "oneOf": [
+        { "type": "object", "required": ["kind", "was", "now", "breaking"], "additionalProperties": false,
+          "properties": { "kind": { "const": "contract-delta" }, "was": { "type": "string" }, "now": { "type": "string" }, "breaking": { "type": "boolean" } } },
+        { "type": "object", "required": ["kind", "expected", "actual"], "additionalProperties": false,
+          "properties": { "kind": { "const": "unupdated-caller" }, "expected": { "type": "string" }, "actual": { "type": "string" } } },
+        { "type": "object", "required": ["kind", "category", "direction"], "additionalProperties": false,
+          "properties": { "kind": { "const": "side-effect" }, "category": { "enum": ["module-state", "env", "io", "throw"] }, "direction": { "enum": ["added", "removed", "modified"] } } },
+        { "type": "object", "required": ["kind", "state"], "additionalProperties": false,
+          "properties": { "kind": { "const": "coverage-gap" }, "state": { "enum": ["never-tested", "test-removed"] } } },
+        { "type": "object", "required": ["kind"], "additionalProperties": false,
+          "properties": { "kind": { "const": "behavioural-regression" } } }
+      ]
+    },
+    "finding": {
+      "type": "object",
+      "required": ["id", "kind", "source", "changeId", "node", "severity", "confidence", "title", "evidence", "detail"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "kind": { "enum": ["contract-delta", "unupdated-caller", "side-effect", "coverage-gap", "behavioural-regression"] },
+        "source": { "enum": ["deterministic", "inferred"] },
+        "changeId": { "type": "string" },
+        "node": { "type": "string" },
+        "severity": { "enum": ["high", "medium", "low"] },
+        "confidence": { "enum": ["high", "medium", "low"] },
+        "title": { "type": "string" },
+        "evidence": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/evidence" } },
+        "detail": { "$ref": "#/$defs/findingDetail" },
+        "explanation": { "type": ["string", "null"] }
+      }
     }
   },
   "properties": {
@@ -150,6 +192,7 @@
       "type": "object",
       "additionalProperties": { "$ref": "#/$defs/fileModel" }
     },
-    "changes": { "type": "array", "items": { "$ref": "#/$defs/change" } }
+    "changes": { "type": "array", "items": { "$ref": "#/$defs/change" } },
+    "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } }
   }
 }
