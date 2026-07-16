@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { buildFindingsRepo } from './findingsRepo.mjs';
 import { runAnalyzer } from '../../analyze.mjs';
-import { detectContractDeltas, detectSideEffects } from '../findings.mjs';
+import { detectContractDeltas, detectSideEffects, detectUnupdatedCallers } from '../findings.mjs';
 import { loadProject } from '../project.mjs';
 import { parseDiff } from '../diff.mjs';
 import { gitDiff } from '../git.mjs';
@@ -70,5 +70,24 @@ describe('detectSideEffects (unit)', () => {
     const ctx = analyzeCtx(repo);
     const cats = detectSideEffects(ctx).map((f) => f.detail.category);
     expect(cats).toEqual(expect.arrayContaining(['env', 'module-state']));
+  });
+});
+
+describe('detectUnupdatedCallers (unit)', () => {
+  it('flags report.ts (unchanged) still calling formatAmount with the old arity', () => {
+    repo = buildFindingsRepo();
+    const ctx = analyzeCtx(repo);
+    const found = detectUnupdatedCallers(ctx);
+    const stale = found.find((f) => f.evidence.some((e) => e.file === 'src/report.ts'));
+    expect(stale).toBeTruthy();
+    expect(stale.kind).toBe('unupdated-caller');
+    expect(stale.confidence).toBe('high'); // a real type diagnostic fired
+  });
+
+  it('does NOT flag invoice.ts (updated in the PR)', () => {
+    repo = buildFindingsRepo();
+    const ctx = analyzeCtx(repo);
+    const found = detectUnupdatedCallers(ctx);
+    expect(found.some((f) => f.evidence.some((e) => e.file === 'src/invoice.ts'))).toBe(false);
   });
 });

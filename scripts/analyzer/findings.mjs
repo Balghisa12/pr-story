@@ -127,3 +127,71 @@ export function detectSideEffects(ctx) {
   }
   return out;
 }
+
+// Paths (repo-relative) changed in this PR — a caller in one of these was "updated with the PR".
+function changedPathSet(ctx) {
+  return new Set(ctx.fileDiffs.map((fd) => fd.path));
+}
+
+export function detectUnupdatedCallers(ctx) {
+  const { repo, changes, project, graph } = ctx;
+  const changedPaths = changedPathSet(ctx);
+  const out = [];
+
+  // Head-project diagnostics indexed by "relPath:line" (a new type error at a call site is a bug).
+  const diagAt = new Set();
+  for (const d of project.getPreEmitDiagnostics()) {
+    const sf = d.getSourceFile();
+    if (!sf) continue;
+    const rel = relOf(repo, sf);
+    const start = d.getStart();
+    if (typeof start !== 'number') continue;
+    const line = sf.getLineAndColumnAtPos(start).line;
+    diagAt.add(`${rel}:${line}`);
+  }
+
+  for (const c of changes) {
+    if (c.kind !== 'signature') continue;
+    const sf = sfForChange(ctx, c);
+    const decl = declFor(sf, c.symbol);
+    if (!decl || typeof decl.findReferences !== 'function') continue;
+    const expected = fingerprint(decl);
+
+    for (const r of decl.findReferences()) {
+      for (const ref of r.getReferences()) {
+        if (ref.isDefinition()) continue;
+        const node = ref.getNode();
+        if (node.getFirstAncestorByKind(SyntaxKind.ImportDeclaration)) continue;
+        const refSf = node.getSourceFile();
+        const rel = relOf(repo, refSf);
+        if (changedPaths.has(rel)) continue;            // caller was updated in this PR
+        const line = refSf.getLineAndColumnAtPos(node.getStart()).line;
+        const call = node.getFirstAncestorByKind(SyntaxKind.CallExpression);
+        if (!call) continue;
+
+        const hasDiag = diagAt.has(`${rel}:${line}`);
+        const argCount = call.getArguments().length;
+        const required = expected.params.filter((p) => !p.optional).length;
+        const arityMismatch = argCount < required;
+        if (!hasDiag && !arityMismatch) continue;       // resolves fine → not stale
+
+        out.push({
+          kind: 'unupdated-caller',
+          source: 'deterministic',
+          changeId: c.id,
+          node: nodeIdFor(graph, rel),
+          severity: 'high',
+          confidence: hasDiag ? 'high' : 'medium',
+          title: `Stale caller of ${c.symbol.replace(/\(\)$/, '')} in ${rel.split('/').pop()}`,
+          evidence: [{ file: rel, line, snippet: lineSnippet(refSf, line) }],
+          detail: {
+            kind: 'unupdated-caller',
+            expected: `${c.symbol.replace(/\(\)$/, '')}(${expected.params.map((p) => p.name).join(', ')})`,
+            actual: call.getText().split('\n')[0].slice(0, 120),
+          },
+        });
+      }
+    }
+  }
+  return out;
+}
