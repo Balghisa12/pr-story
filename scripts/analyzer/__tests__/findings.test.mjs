@@ -1,6 +1,14 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { buildFindingsRepo } from './findingsRepo.mjs';
+import { runAnalyzer } from '../../analyze.mjs';
+import { detectContractDeltas, detectSideEffects } from '../findings.mjs';
+import { loadProject } from '../project.mjs';
+import { parseDiff } from '../diff.mjs';
+import { gitDiff } from '../git.mjs';
+import { extractChangeUnits } from '../changeUnits.mjs';
+import { assignCausality } from '../causal.mjs';
+import { buildFileGraph } from '../fileGraph.mjs';
 
 let repo;
 afterEach(() => repo?.cleanup());
@@ -11,5 +19,56 @@ describe('findings fixture repo', () => {
     const names = execFileSync('git', ['diff', '--name-only', `${repo.base}..${repo.head}`], { cwd: repo.dir, encoding: 'utf8' })
       .trim().split('\n').sort();
     expect(names).toEqual(['src/config.ts', 'src/format.ts', 'src/invoice.ts', 'test/format.test.ts']);
+  });
+});
+
+describe('detectContractDeltas + detectSideEffects (via runAnalyzer)', () => {
+  it.skip('emits a breaking contract-delta for formatAmount and marks apiImpact', () => {
+    // enabled in Task 8 (detectFindings wired into assembleChangeset)
+    repo = buildFindingsRepo();
+    const cs = runAnalyzer({ repo: repo.dir, base: repo.base, head: repo.head, write: false });
+    const cd = cs.findings.find((f) => f.kind === 'contract-delta' && f.title.includes('formatAmount'));
+    expect(cd).toBeTruthy();
+    expect(cd.detail.breaking).toBe(true);
+    expect(cd.evidence.length).toBeGreaterThanOrEqual(1);
+    const change = cs.changes.find((c) => c.id === cd.changeId);
+    expect(change.apiImpact.breaking).toBe(true);
+  });
+
+  it.skip('emits env + module-state side-effects for getRate', () => {
+    // enabled in Task 8 (detectFindings wired into assembleChangeset)
+    repo = buildFindingsRepo();
+    const cs = runAnalyzer({ repo: repo.dir, base: repo.base, head: repo.head, write: false });
+    const cats = cs.findings.filter((f) => f.kind === 'side-effect').map((f) => f.detail.category);
+    expect(cats).toEqual(expect.arrayContaining(['env', 'module-state']));
+  });
+});
+
+function analyzeCtx(repo) {
+  const fileDiffs = parseDiff(gitDiff(repo.dir, repo.base, repo.head));
+  const project = loadProject(repo.dir);
+  const graph = buildFileGraph(project, repo.dir);
+  const units = extractChangeUnits(fileDiffs, project, repo.dir);
+  const changes = assignCausality(units, project, repo.dir);
+  return { repo: repo.dir, base: repo.base, head: repo.head, fileDiffs, project, graph, changes };
+}
+
+describe('detectContractDeltas (unit)', () => {
+  it('finds the breaking formatAmount delta', () => {
+    repo = buildFindingsRepo();
+    const ctx = analyzeCtx(repo);
+    const found = detectContractDeltas(ctx);
+    const cd = found.find((f) => f.title.includes('formatAmount'));
+    expect(cd.detail.breaking).toBe(true);
+    expect(cd.source).toBe('deterministic');
+  });
+});
+
+describe('detectSideEffects (unit)', () => {
+  it('flags env + module-state in getRate', () => {
+    repo = buildFindingsRepo();
+    const ctx = analyzeCtx(repo);
+    const cats = detectSideEffects(ctx).map((f) => f.detail.category);
+    expect(cats).toEqual(expect.arrayContaining(['env', 'module-state']));
   });
 });
