@@ -138,6 +138,13 @@ export const sampleChangeset: Changeset = {
       },
       suggestion:
         'Back the dedup with a persistent, TTL-bounded store (e.g. a payments-idempotency table) rather than an in-process Set, so keys survive restarts and cannot leak memory over time.',
+      risks: [
+        {
+          node: 'retryJob',
+          severity: 'high',
+          note: 'retryCharge now passes job.idempotencyKey, but retry jobs enqueued before this change have no idempotencyKey — they pass undefined, skip the dedup guard, and can double-charge on retry. Backfill the key or guard against undefined.',
+        },
+      ],
     },
     {
       id: 'C2',

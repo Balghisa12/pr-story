@@ -29,7 +29,8 @@ The analyzer gives you the *structure* (change units, causal graph, blast radius
          "why":       { "<changeId>": { "text": "…", "source": "pr" | "commit" }, … },
          "roles":     { "<fileId>":  "one line", … },
          "apiImpact": { "<changeId>": { "breaking": true|false, "text": "…" }, … },
-         "suggestions": { "<changeId>": "…", … }
+         "suggestions": { "<changeId>": "…", … },
+         "risks":     { "<changeId>": [ { "node": "<fileId>", "severity": "high"|"medium"|"low", "note": "…" }, … ], … }
        }
 
    - Write a `why` for **every `primary` and every `inferred` change** — do NOT keep the placeholder commit-subject text. One or two sentences: what the change does and *why*, grounded in the diff / PR / commit.
@@ -38,6 +39,7 @@ The analyzer gives you the *structure* (change units, causal graph, blast radius
    - Write a one-line `role` for **every** file in `changeset.json`'s `files` (what that file is / does in the app).
    - `apiImpact` (optional, per change): whether the change alters an **API surface or observable behaviour** — an exported/public signature, an HTTP route or response shape, a job's contract. Set `breaking: true` only when an existing caller/consumer would break. Ground it in the diff plus the change's `kind` (a `signature` change) and `entryPoints` (reachable from a route/job ⇒ user-facing). Omit for changes with no external effect (pure internal refactors, tests).
    - `suggestions` (optional, per change): a short **advisory** "is there a better way to write this" note — simpler/safer/more idiomatic approach, an edge case, a risk. It is an opinion; keep it concrete and it will be shown labeled "advisory". Omit when you have nothing substantive to add — do not pad.
+   - `risks` (optional, per change): the **behavioural-regression analysis** — does this change break or *silently alter the behaviour* of a function in **another file** that depends on it? Use the change's `impacted` files, the causal graph, and `findReferences`-style reasoning over the diff. For each at-risk downstream file emit `{ node, severity, note }`: `node` is a `files` key / graph-node id; `severity` is `high` (likely breaks or changes behaviour — e.g. a caller that wasn't updated, a changed return/exception contract, an altered side-effect), `medium` (could, depending on usage), or `low` (worth a glance); `note` states the specific negative/behavioural impact and what to verify. These render **red** on the blast-radius graph and in a "Behavioural risk" panel, so include only real, grounded risks — omit when a downstream is unaffected.
 
 4. **Merge + validate.** Run:
 

@@ -102,7 +102,25 @@
             }
           ]
         },
-        "suggestion": { "type": ["string", "null"] }
+        "suggestion": { "type": ["string", "null"] },
+        "risks": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["node", "severity", "note"],
+                "additionalProperties": false,
+                "properties": {
+                  "node": { "type": "string" },
+                  "severity": { "enum": ["high", "medium", "low"] },
+                  "note": { "type": "string" }
+                }
+              }
+            }
+          ]
+        }
       }
     }
   },

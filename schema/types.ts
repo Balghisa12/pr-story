@@ -66,11 +66,20 @@ export interface Change {
   // Optional, LLM-narrated review layer (absent in raw analyzer output).
   apiImpact?: ApiImpact | null; // does this change the API / observable behaviour?
   suggestion?: string | null; // advisory "a better way to write it" note
+  risks?: Risk[] | null; // downstream files/functions this change may break or alter
 }
 
 export interface ApiImpact {
   breaking: boolean;
   text: string;
+}
+
+export type RiskSeverity = 'high' | 'medium' | 'low';
+
+export interface Risk {
+  node: string; // graph/file id the risk lands on (matches graph.nodes[].id / files key)
+  severity: RiskSeverity;
+  note: string; // explanation of the negative / behavioural impact
 }
 
 export interface Pr {

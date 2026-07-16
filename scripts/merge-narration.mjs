@@ -8,6 +8,7 @@ export function mergeNarration(changeset, narration) {
   const roles = narration?.roles ?? {};
   const apiImpact = narration?.apiImpact ?? {};
   const suggestions = narration?.suggestions ?? {};
+  const risks = narration?.risks ?? {};
   const has = (obj, k) => Object.prototype.hasOwnProperty.call(obj, k);
 
   for (const c of cs.changes) {
@@ -20,6 +21,7 @@ export function mergeNarration(changeset, narration) {
     // review layer applies to any change (additive, not a why)
     if (has(apiImpact, c.id)) c.apiImpact = apiImpact[c.id];
     if (has(suggestions, c.id)) c.suggestion = suggestions[c.id];
+    if (has(risks, c.id)) c.risks = risks[c.id];
   }
 
   for (const [fileId, role] of Object.entries(roles)) {

@@ -45,10 +45,12 @@ describe('mergeNarration', () => {
         C2: { breaking: false, text: 'Derived call-site update.' },
       },
       suggestions: { C1: 'Consider a persistent store.' },
+      risks: { C1: [{ node: 'b', severity: 'high', note: 'Caller not updated.' }] },
     });
     const byId = Object.fromEntries(out.changes.map((c) => [c.id, c]));
     expect(byId.C1.apiImpact).toEqual({ breaking: true, text: 'Adds a required param.' });
     expect(byId.C1.suggestion).toBe('Consider a persistent store.');
+    expect(byId.C1.risks).toEqual([{ node: 'b', severity: 'high', note: 'Caller not updated.' }]);
     // review layer applies even to causal-protected changes (it's additive, not a why)
     expect(byId.C2.apiImpact).toEqual({ breaking: false, text: 'Derived call-site update.' });
     expect(byId.C2.whySource).toBe('causal'); // why still protected

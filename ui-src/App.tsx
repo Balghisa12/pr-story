@@ -140,12 +140,15 @@ export function App({ changeset }: { changeset: Changeset }) {
           change={current}
           onSelectChange={setCurrentChangeId}
           onOpenFile={(path) => setDrawerFileId(fileIdByPath(changeset, path))}
+          onOpenNode={(id) => setDrawerFileId(id)}
+          nodeLabel={(id) => changeset.files[id]?.name ?? id}
           graphSlot={
             <MiniGraph
               graph={changeset.graph}
               focus={current.focus}
               highlightNodes={current.nodes}
               highlightEdges={current.edges}
+              riskNodes={(current.risks ?? []).map((r) => r.node)}
               onSelectFile={setDrawerFileId}
             />
           }
