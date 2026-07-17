@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Change, Changeset } from '../schema/types';
 import { css } from './theme';
 import { CausalSpine } from './components/CausalSpine';
+import { ChapterSpine } from './components/ChapterSpine';
 import { CodeView } from './components/CodeView';
 import { Explanation } from './components/Explanation';
 import { FileDrawer } from './components/FileDrawer';
@@ -36,8 +37,27 @@ export function orderedChanges(changeset: Changeset): Change[] {
   return out;
 }
 
+// Reading order for navigation: when chapters exist, walk them in order (members within a
+// chapter are already causal); otherwise fall back to the flat causal order.
+export function readingOrder(changeset: Changeset): Change[] {
+  const causal = orderedChanges(changeset);
+  const chapters = changeset.chapters;
+  if (!chapters || chapters.length === 0) return causal;
+  const byId = new Map(changeset.changes.map((c) => [c.id, c]));
+  const out: Change[] = [];
+  const seen = new Set<string>();
+  for (const ch of chapters) {
+    for (const cid of ch.changeIds) {
+      const c = byId.get(cid);
+      if (c && !seen.has(cid)) { out.push(c); seen.add(cid); }
+    }
+  }
+  for (const c of causal) if (!seen.has(c.id)) out.push(c); // safety net; merge is exhaustive
+  return out;
+}
+
 export function App({ changeset }: { changeset: Changeset }) {
-  const ordered = useMemo(() => orderedChanges(changeset), [changeset]);
+  const ordered = useMemo(() => readingOrder(changeset), [changeset]);
   const [currentChangeId, setCurrentChangeId] = useState(ordered[0]?.id ?? '');
   const [drawerFileId, setDrawerFileId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'unified' | 'split'>('unified');
@@ -65,6 +85,13 @@ export function App({ changeset }: { changeset: Changeset }) {
 
   const current = ordered.find((c) => c.id === currentChangeId) ?? ordered[0];
   const position = ordered.findIndex((c) => c.id === current?.id);
+
+  // Chapter context: which chapter the current change belongs to, and whether we've just
+  // entered it (current change is the chapter's first member) — the "book opener" moment.
+  const chapters = changeset.chapters;
+  const currentChapter = chapters?.find((ch) => ch.changeIds.includes(currentChangeId));
+  const chapterPos = currentChapter ? (chapters!.findIndex((ch) => ch.id === currentChapter.id)) : -1;
+  const atChapterStart = currentChapter?.changeIds[0] === currentChangeId;
 
   // The line numbers this specific change touches (from the file model), so the code view
   // can spotlight them when several changes share one file's diff.
@@ -118,17 +145,38 @@ export function App({ changeset }: { changeset: Changeset }) {
         </div>
         <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 16, flexShrink: 0 }}>
           <span className="mono" style={{ fontSize: 11, color: 'var(--fg-dim)' }}>
+            {currentChapter && chapters && (
+              <span data-testid="header-chapter" style={{ color: 'var(--fg-mute)' }}>ch {chapterPos + 1}/{chapters.length} · </span>
+            )}
             {position + 1}<span style={{ color: 'var(--fg-mute)' }}> / {ordered.length}</span>
           </span>
           <span className="eyebrow" style={{ letterSpacing: '.1em' }}>← → navigate · esc close</span>
         </div>
       </header>
-      <OverviewBar changeset={changeset} currentChangeId={currentChangeId} onSelectChange={setCurrentChangeId} />
+      <OverviewBar changeset={changeset} />
       <div className="grid">
       <div className="col" data-testid="spine">
-        <CausalSpine changes={ordered} currentId={currentChangeId} onSelect={setCurrentChangeId} />
+        {chapters && chapters.length > 0 ? (
+          <ChapterSpine chapters={chapters} changes={ordered} currentId={currentChangeId} onSelect={setCurrentChangeId} />
+        ) : (
+          <CausalSpine changes={ordered} currentId={currentChangeId} onSelect={setCurrentChangeId} />
+        )}
       </div>
       <div className="col" data-testid="code">
+        {currentChapter && (
+          <div
+            data-testid="chapter-opener"
+            style={{ padding: '12px 16px', borderBottom: '1px solid var(--line)', background: 'var(--panel)' }}
+          >
+            <div className="eyebrow">Chapter {chapterPos + 1} of {chapters!.length}</div>
+            <div className="display" style={{ fontSize: 15, fontWeight: 500, color: 'var(--fg)', marginTop: 3 }}>{currentChapter.title}</div>
+            {atChapterStart && currentChapter.summary && (
+              <p data-testid="chapter-summary" style={{ margin: '6px 0 0', fontSize: 13, lineHeight: 1.5, color: 'var(--fg-dim)', maxWidth: '72ch' }}>
+                {currentChapter.summary}
+              </p>
+            )}
+          </div>
+        )}
         <CodeView
           change={current}
           highlightLines={highlightLines}

@@ -106,8 +106,105 @@ export function mergeNarration(changeset, narration) {
     });
   }
 
+  // Chapters: a narrative grouping of changes. Narration proposes {title, summary, changeIds};
+  // merge validates it into an exhaustive+disjoint partition with causal clusters kept intact,
+  // severity derived (not authored), and the most-consequential chapter pinned first.
+  const chapters = buildChapters(cs, narration?.chapters);
+  if (chapters) cs.chapters = chapters;
+
   validateChangeset(cs); // throws on any contract violation (e.g. bad whySource enum)
   return cs;
+}
+
+const SEV_RANK = { high: 3, medium: 2, low: 1 };
+const RANK_SEV = { 3: 'high', 2: 'medium', 1: 'low', 0: null };
+
+// Turn narration.chapters into a validated Chapter[] partition, or undefined if none supplied.
+// Rules (all enforced here, never trusted from the LLM):
+//   - known change ids only; a change appears in exactly one chapter (first placement wins)
+//   - a derived change is forced into its parent's chapter (causal clusters never split)
+//   - every change lands somewhere; leftovers go to a final "Housekeeping" chapter
+//   - members ordered causally (cs.changes is already parent-before-ripples)
+//   - severity derived from findings + apiImpact.breaking
+//   - most-consequential chapter pinned first; the rest keep the LLM's relative order
+export function buildChapters(cs, narrationChapters) {
+  if (!Array.isArray(narrationChapters) || narrationChapters.length === 0) return undefined;
+  const changeById = new Map(cs.changes.map((c) => [c.id, c]));
+  const validIds = new Set(changeById.keys());
+  const parentOf = new Map(
+    cs.changes.filter((c) => c.parent && changeById.has(c.parent)).map((c) => [c.id, c.parent]),
+  );
+
+  const chapters = narrationChapters.map((ch, idx) => ({
+    title: typeof ch?.title === 'string' && ch.title.trim() ? ch.title.trim() : `Chapter ${idx + 1}`,
+    summary: typeof ch?.summary === 'string' ? ch.summary : '',
+    members: [],
+    _idx: idx,
+  }));
+
+  // 1. assign from narration — known ids only, first placement wins (disjoint)
+  const assign = new Map();
+  narrationChapters.forEach((ch, idx) => {
+    for (const cid of Array.isArray(ch?.changeIds) ? ch.changeIds : []) {
+      if (!validIds.has(cid) || assign.has(cid)) continue;
+      assign.set(cid, idx);
+    }
+  });
+
+  // 2. causal-intact repair. cs.changes is causal-ordered (parent before child), so one forward
+  //    pass propagates a parent's chapter down its whole chain. A child leads a still-unplaced parent.
+  for (const c of cs.changes) {
+    const p = parentOf.get(c.id);
+    if (!p) continue;
+    if (assign.has(p)) assign.set(c.id, assign.get(p));
+    else if (assign.has(c.id)) assign.set(p, assign.get(c.id));
+  }
+
+  // 3. exhaustive — any unplaced change goes to a Housekeeping chapter
+  const unassigned = cs.changes.filter((c) => !assign.has(c.id));
+  if (unassigned.length) {
+    const hk = chapters.length;
+    chapters.push({ title: 'Housekeeping', summary: 'Remaining mechanical or unrelated changes.', members: [], _idx: hk });
+    for (const c of unassigned) assign.set(c.id, hk);
+  }
+
+  // 4. fill members in causal order (cs.changes order is already causal)
+  for (const c of cs.changes) chapters[assign.get(c.id)].members.push(c.id);
+
+  // 5. drop empties
+  const live = chapters.filter((ch) => ch.members.length > 0);
+
+  // 6. derive severity from findings + apiImpact.breaking
+  const sevRank = (cid) => {
+    let best = 0;
+    if (changeById.get(cid)?.apiImpact?.breaking) best = SEV_RANK.high;
+    for (const f of cs.findings ?? []) if (f.changeId === cid) best = Math.max(best, SEV_RANK[f.severity] ?? 0);
+    return best;
+  };
+  for (const ch of live) {
+    ch._sev = ch.members.reduce((m, cid) => Math.max(m, sevRank(cid)), 0);
+    ch.severity = RANK_SEV[ch._sev];
+  }
+
+  // 7. risk-weighted narrative order: pin the single most-consequential chapter first
+  //    (highest severity; tie → the LLM's earliest), rest keep the LLM's relative order.
+  const byIdx = (a, b) => a._idx - b._idx;
+  let pin = null;
+  for (const ch of live) {
+    if (ch._sev > 0 && (!pin || ch._sev > pin._sev || (ch._sev === pin._sev && ch._idx < pin._idx))) pin = ch;
+  }
+  const ordered = pin
+    ? [pin, ...live.filter((ch) => ch !== pin).sort(byIdx)]
+    : live.slice().sort(byIdx);
+
+  // 8. assign final ids, strip internals
+  return ordered.map((ch, i) => ({
+    id: `CH${i + 1}`,
+    title: ch.title,
+    summary: ch.summary,
+    changeIds: ch.members,
+    severity: ch.severity,
+  }));
 }
 
 // CLI: node merge-narration.mjs <changeset.json> <narration.json> [out.json]

@@ -66,3 +66,33 @@ describe('buildNarrationBrief findings sections', () => {
     expect(brief).toMatch(/regressions/);
   });
 });
+
+import { causalClusters } from '../narration-brief.mjs';
+
+describe('chapters brief section + causalClusters', () => {
+  const cs = {
+    pr: { number: 1, title: 'T' },
+    files: { a: { path: 'src/a.ts', kind: 'service' } },
+    changes: [
+      { id: 'C1', symbol: 'f()', kind: 'signature', type: 'primary', parent: null, impacted: [] },
+      { id: 'C2', symbol: 'callsF()', kind: 'callsite', type: 'derived', parent: 'C1', impacted: [] },
+      { id: 'C3', symbol: 'log()', kind: 'refactor', type: 'primary', parent: null, impacted: [] },
+    ],
+    findings: [],
+  };
+
+  it('groups each root + its ripples into one atom', () => {
+    const cl = causalClusters(cs);
+    expect(cl).toHaveLength(2); // C1(+C2) and C3
+    const core = cl.find((c) => c.lead.id === 'C1');
+    expect(core.memberIds).toEqual(['C1', 'C2']);
+  });
+
+  it('lists atoms and the intent-grouping rules in the brief', () => {
+    const brief = buildNarrationBrief(cs);
+    expect(brief).toMatch(/## chapters/);
+    expect(brief).toMatch(/MUST stay in the same chapter/); // ripple invariant surfaced
+    expect(brief).toMatch(/BY INTENT/);
+    expect(brief).toMatch(/Housekeeping/);
+  });
+});

@@ -164,6 +164,18 @@
         "detail": { "$ref": "#/$defs/findingDetail" },
         "explanation": { "type": ["string", "null"] }
       }
+    },
+    "chapter": {
+      "type": "object",
+      "required": ["id", "title", "summary", "changeIds", "severity"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "summary": { "type": "string" },
+        "changeIds": { "type": "array", "items": { "type": "string" } },
+        "severity": { "oneOf": [{ "enum": ["high", "medium", "low"] }, { "type": "null" }] }
+      }
     }
   },
   "properties": {
@@ -193,6 +205,7 @@
       "additionalProperties": { "$ref": "#/$defs/fileModel" }
     },
     "changes": { "type": "array", "items": { "$ref": "#/$defs/change" } },
-    "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } }
+    "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } },
+    "chapters": { "type": "array", "items": { "$ref": "#/$defs/chapter" } }
   }
 }

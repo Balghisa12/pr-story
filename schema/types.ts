@@ -126,10 +126,22 @@ export interface Finding {
   explanation?: string | null;
 }
 
+// A narrative chapter: a group of changes that share an intent, in causal reading order.
+// Produced by narration, validated in merge (exhaustive+disjoint partition of changes[],
+// causal clusters never split, severity derived not authored). Optional — absent => flat spine.
+export interface Chapter {
+  id: string;                     // 'CH1', 'CH2', … in final reading order
+  title: string;                  // the intent, a few words
+  summary: string;                // 1–2 sentences: what it does + why
+  changeIds: string[];            // member changes, in causal order (parent before ripples)
+  severity: RiskSeverity | null;  // max severity across members (drives the chapter risk dot)
+}
+
 export interface Changeset {
   pr: Pr;
   graph: Graph;
   files: Record<string, FileModel>;
   changes: Change[];
   findings?: Finding[];
+  chapters?: Chapter[];
 }
