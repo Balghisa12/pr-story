@@ -4,15 +4,7 @@ import { typeColor } from '../theme';
 
 // Full-width PR overview shown above the walkthrough: a big summary of what the PR does and
 // the behaviour change, headline stats, and a clickable "story" of the primary changes.
-export function OverviewBar({
-  changeset,
-  currentChangeId,
-  onSelectChange,
-}: {
-  changeset: Changeset;
-  currentChangeId: string;
-  onSelectChange: (id: string) => void;
-}) {
+export function OverviewBar({ changeset }: { changeset: Changeset }) {
   const [open, setOpen] = useState(true);
   const changes = changeset.changes;
   const by: Record<string, number> = { primary: 0, derived: 0, inferred: 0 };
@@ -20,7 +12,6 @@ export function OverviewBar({
   const breaking = changes.filter((c) => c.apiImpact?.breaking).length;
   const highRisks = changes.flatMap((c) => c.risks ?? []).filter((r) => r.severity === 'high').length;
   const eps = [...new Set(changes.flatMap((c) => c.entryPoints))];
-  const primaries = changes.filter((c) => c.type === 'primary');
   const summary = changeset.pr.summary ?? changeset.pr.description;
 
   const chip = (label: string, color?: string) => (
@@ -68,34 +59,6 @@ export function OverviewBar({
         {highRisks > 0 && chip(`${highRisks} high risk`, 'var(--del)')}
         {eps.length > 0 && chip(`reaches ${eps.join(', ')}`, 'var(--amber)')}
       </div>
-
-      {primaries.length > 0 && (
-        <div>
-          <div className="eyebrow" style={{ marginBottom: 8 }}>The changes</div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
-            {primaries.map((c) => {
-              const active = c.id === currentChangeId;
-              return (
-                <button
-                  key={c.id}
-                  data-testid={`overview-change-${c.id}`}
-                  onClick={() => onSelectChange(c.id)}
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: 7, cursor: 'pointer', font: 'inherit', textAlign: 'left',
-                    background: active ? 'var(--raised)' : 'var(--chip)', color: 'var(--fg)',
-                    border: `1px solid ${active ? 'var(--line-strong)' : 'var(--line)'}`, borderRadius: 8, padding: '5px 10px',
-                  }}
-                >
-                  <span style={{ width: 6, height: 6, borderRadius: '50%', background: typeColor[c.type], flexShrink: 0 }} />
-                  <span className="mono" style={{ fontSize: 11, color: 'var(--fg-mute)' }}>{c.id}</span>
-                  <span style={{ fontSize: 12.5 }}>{c.symbol}</span>
-                  {c.apiImpact?.breaking && <span className="mono" style={{ fontSize: 9.5, color: 'var(--del)', letterSpacing: '.05em' }}>BREAKING</span>}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
     </section>
   );
 }

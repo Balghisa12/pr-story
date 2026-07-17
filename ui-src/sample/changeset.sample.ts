@@ -266,4 +266,27 @@ export const sampleChangeset: Changeset = {
       explanation: 'The job derives the key from order.id, so a retried-but-changed order reuses the key and is silently skipped.',
     },
   ],
+  chapters: [
+    {
+      id: 'CH1',
+      title: 'Make charges idempotent',
+      summary: 'processPayment gains a required idempotencyKey and dedups on it; the two call sites (checkout route and retry job) are updated to pass a key. This is the breaking core of the PR.',
+      changeIds: ['C1', 'C3', 'C4'],
+      severity: 'high',
+    },
+    {
+      id: 'CH2',
+      title: 'Guard against double-charge',
+      summary: 'A dedup guard so a repeated charge short-circuits instead of hitting the processor twice.',
+      changeIds: ['C2'],
+      severity: null,
+    },
+    {
+      id: 'CH3',
+      title: 'Cover the new path with tests',
+      summary: 'A regression test asserting a retried charge with the same key runs only once.',
+      changeIds: ['C5'],
+      severity: null,
+    },
+  ],
 };
