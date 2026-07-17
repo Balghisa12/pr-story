@@ -35,8 +35,8 @@ export const css = `
   --add-bg: rgba(67,184,119,.10);
   --del-bg: rgba(229,89,95,.10);
   /* type */
-  --display: "Fraunces", "Iowan Old Style", Georgia, serif;
-  --sans: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --display: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --radius: 9px;
 }

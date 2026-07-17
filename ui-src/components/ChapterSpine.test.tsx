@@ -20,24 +20,29 @@ describe('ChapterSpine', () => {
     expect(screen.queryByTestId('chapter-risk-CH2')).toBeNull();        // CH2 null → no dot
   });
 
-  it('expands the current chapter and reveals its member changes, collapses others', () => {
+  it('groups an expanded chapter by file, and lists only the current file\'s changes', () => {
     render(<ChapterSpine chapters={chapters} changes={changes} currentId="C1" onSelect={() => {}} />);
-    // CH1 (contains current C1) is open → its members render
+    // CH1 contains C1(payment.ts), C3(checkout.ts), C4(retry.job.ts) → three file rows
+    expect(screen.getByTestId('file-group-CH1::src/services/payment.ts')).toBeInTheDocument();
+    expect(screen.getByTestId('file-group-CH1::src/routes/checkout.ts')).toBeInTheDocument();
+    // current file (payment.ts) is auto-expanded → its change is listed
     expect(screen.getByTestId('spine-row-C1')).toBeInTheDocument();
-    expect(screen.getByTestId('spine-row-C3')).toBeInTheDocument();
-    // CH3's member C5 is in a collapsed chapter → not rendered
+    // a sibling file stays collapsed → its change is NOT dumped into the list
+    expect(screen.queryByTestId('spine-row-C3')).toBeNull();
+    // a change in a collapsed chapter is not rendered at all
     expect(screen.queryByTestId('spine-row-C5')).toBeNull();
   });
 
-  it('marks the current change active within its chapter', () => {
+  it('marks the current change active within its file group', () => {
     render(<ChapterSpine chapters={chapters} changes={changes} currentId="C3" onSelect={() => {}} />);
     expect(screen.getByTestId('spine-row-C3')).toHaveAttribute('aria-current', 'true');
   });
 
-  it('toggles a chapter open on click and selects a member', async () => {
+  it('expands a file on click and selects a member change', async () => {
     const onSelect = vi.fn();
     render(<ChapterSpine chapters={chapters} changes={changes} currentId="C1" onSelect={onSelect} />);
-    await userEvent.click(screen.getByTestId('chapter-head-CH3')); // open CH3
+    await userEvent.click(screen.getByTestId('chapter-head-CH3'));                 // open chapter
+    await userEvent.click(screen.getByTestId('file-head-CH3::test/payment.test.ts')); // open file
     await userEvent.click(screen.getByTestId('spine-row-C5'));
     expect(onSelect).toHaveBeenCalledWith('C5');
   });
