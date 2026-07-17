@@ -71,6 +71,14 @@ export function ChapterSpine({
     setter(n);
   };
 
+  // Clicking a chapter enters it: open it and jump the walkthrough to its first change
+  // (which drives the code + explanation panels and shows the chapter opener).
+  const enterChapter = (ch: Chapter) => {
+    setOpenChapters((s) => (s.has(ch.id) ? s : new Set(s).add(ch.id)));
+    const first = ch.changeIds[0];
+    if (first) onSelect(first);
+  };
+
   return (
     <div>
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', padding: '14px 14px 10px' }}>
@@ -85,34 +93,47 @@ export function ChapterSpine({
           const groups = fileGroups(ch.changeIds, byId);
           return (
             <div key={ch.id} role="listitem" data-testid={`chapter-${ch.id}`} data-current={isCurrent ? 'true' : 'false'} data-open={open ? 'true' : 'false'}>
-              <button
+              <div
                 className="chapter-head"
-                data-testid={`chapter-head-${ch.id}`}
-                aria-expanded={open}
-                onClick={() => toggle(openChapters, setOpenChapters, ch.id)}
                 style={{
-                  width: '100%', font: 'inherit', textAlign: 'left', cursor: 'pointer', background: 'transparent',
-                  border: 'none', borderLeft: `2px solid ${isCurrent ? 'var(--amber)' : 'transparent'}`,
-                  padding: '11px 14px 3px', display: 'block',
+                  display: 'flex', alignItems: 'flex-start', gap: 4,
+                  borderLeft: `2px solid ${isCurrent ? 'var(--amber)' : 'transparent'}`,
+                  background: isCurrent ? 'var(--raised)' : 'transparent',
+                  padding: '10px 12px 10px 10px',
                 }}
               >
-                <span style={{ display: 'flex', alignItems: 'baseline', gap: 9 }}>
-                  <span className="mono" style={{ fontSize: 11, color: 'var(--fg-mute)', flexShrink: 0 }}>{i + 1}</span>
-                  <span style={{ fontSize: 14, color: isCurrent ? 'var(--fg)' : 'var(--fg-dim)', fontWeight: 600, lineHeight: 1.3, flex: 1, minWidth: 0, letterSpacing: '-0.01em' }}>
-                    {ch.title}
+                <button
+                  data-testid={`chapter-toggle-${ch.id}`}
+                  aria-expanded={open}
+                  aria-label={open ? 'collapse chapter' : 'expand chapter'}
+                  onClick={() => toggle(openChapters, setOpenChapters, ch.id)}
+                  style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--fg-mute)', fontSize: 10, lineHeight: '20px', padding: '0 3px', flexShrink: 0 }}
+                >
+                  {open ? '▾' : '▸'}
+                </button>
+                <button
+                  data-testid={`chapter-head-${ch.id}`}
+                  onClick={() => enterChapter(ch)}
+                  style={{ flex: 1, minWidth: 0, background: 'transparent', border: 'none', textAlign: 'left', cursor: 'pointer', font: 'inherit', padding: 0 }}
+                >
+                  <span style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                    <span className="mono" style={{ fontSize: 11, color: 'var(--fg-mute)', flexShrink: 0 }}>{i + 1}</span>
+                    <span style={{ fontSize: 14, color: isCurrent ? 'var(--fg)' : 'var(--fg-dim)', fontWeight: 600, lineHeight: 1.35, flex: 1, minWidth: 0, letterSpacing: '-0.01em' }}>
+                      {ch.title}
+                    </span>
+                    {high && (
+                      <span data-testid={`chapter-risk-${ch.id}`} aria-label="high risk"
+                        style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--del)', flexShrink: 0, alignSelf: 'center', marginTop: 4 }} />
+                    )}
+                    <span className="mono" style={{ fontSize: 10.5, color: 'var(--fg-mute)', flexShrink: 0 }}>{ch.changeIds.length}</span>
                   </span>
-                  {high && (
-                    <span data-testid={`chapter-risk-${ch.id}`} aria-label="high risk"
-                      style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--del)', flexShrink: 0, alignSelf: 'center' }} />
+                  {ch.summary && (
+                    <span style={{ display: 'block', marginTop: 5, fontSize: 12, lineHeight: 1.5, color: 'var(--fg-mute)' }}>
+                      {ch.summary}
+                    </span>
                   )}
-                  <span className="mono" style={{ fontSize: 10.5, color: 'var(--fg-mute)', flexShrink: 0 }}>{ch.changeIds.length}</span>
-                </span>
-              </button>
-              {ch.summary && (
-                <div style={{ padding: '0 14px 9px 35px', fontSize: 12, lineHeight: 1.45, color: 'var(--fg-mute)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                  {ch.summary}
-                </div>
-              )}
+                </button>
+              </div>
               {open && (
                 <div style={{ paddingBottom: 6 }}>
                   {groups.map((g) => {

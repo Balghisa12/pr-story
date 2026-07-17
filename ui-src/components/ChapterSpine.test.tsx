@@ -38,6 +38,25 @@ describe('ChapterSpine', () => {
     expect(screen.getByTestId('spine-row-C3')).toHaveAttribute('aria-current', 'true');
   });
 
+  it('renders the full chapter summary (not truncated)', () => {
+    render(<ChapterSpine chapters={chapters} changes={changes} currentId="C1" onSelect={() => {}} />);
+    expect(screen.getByText(chapters[0].summary)).toBeInTheDocument();
+  });
+
+  it('clicking a chapter enters it — selects the chapter\'s first change', async () => {
+    const onSelect = vi.fn();
+    render(<ChapterSpine chapters={chapters} changes={changes} currentId="C1" onSelect={onSelect} />);
+    await userEvent.click(screen.getByTestId('chapter-head-CH2')); // CH2 = [C2]
+    expect(onSelect).toHaveBeenCalledWith('C2');
+  });
+
+  it('the caret toggles the chapter without selecting a change', async () => {
+    const onSelect = vi.fn();
+    render(<ChapterSpine chapters={chapters} changes={changes} currentId="C1" onSelect={onSelect} />);
+    await userEvent.click(screen.getByTestId('chapter-toggle-CH2')); // fold/unfold only
+    expect(onSelect).not.toHaveBeenCalled();
+  });
+
   it('expands a file on click and selects a member change', async () => {
     const onSelect = vi.fn();
     render(<ChapterSpine chapters={chapters} changes={changes} currentId="C1" onSelect={onSelect} />);
