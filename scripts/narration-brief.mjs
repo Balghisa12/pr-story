@@ -102,6 +102,22 @@ export function buildNarrationBrief(changeset) {
   } else p('- (no downstream consumers to inspect)');
   p();
 
+  p('## chapters — group the changes into a guided, book-like reading order:');
+  const clusters = causalClusters(changeset);
+  if (changes.length) {
+    for (const cl of clusters) {
+      const lead = cl.lead;
+      const ripples = cl.memberIds.filter((id) => id !== lead.id);
+      const tail = ripples.length ? ` (+ ripples ${ripples.join(', ')} — MUST stay in the same chapter)` : '';
+      p(`- atom: ${lead.id} ${lead.symbol} [${lead.kind}]${tail}`);
+    }
+    p('  Group these atoms into 3–7 chapters BY INTENT (what the work accomplishes), never by file. Merge related atoms into one themed chapter.');
+    p('  HARD RULES: never split an atom across chapters; every change lands in exactly one chapter (leftovers → a final "Housekeeping" chapter); a chapter title = the intent in a few words; summary = 1–2 grounded sentences (what + why).');
+    p('  Order chapters as a narrative (foundational first, tests/cleanup last); the merge step will pin the single most-consequential chapter first, so just tell the story.');
+    p('  Return chapters: [{ title, summary, changeIds: [...] }] in reading order.');
+  } else p('- (no changes)');
+  p();
+
   p('## Definition of done');
   p('- [ ] every primary/inferred change has a real, specific, grounded why');
   p('- [ ] every touched file and its neighbours has a specific role');
@@ -109,4 +125,24 @@ export function buildNarrationBrief(changeset) {
   p('- [ ] nothing asserted that you cannot point to in the diff/PR/commit');
 
   return L.join('\n');
+}
+
+// The causal "atoms" a chapter grouping must respect: each root change (no causal parent) plus
+// all of its transitive derived ripples. These never split across chapters.
+export function causalClusters(changeset) {
+  const changes = changeset?.changes ?? [];
+  const byId = new Map(changes.map((c) => [c.id, c]));
+  const childrenOf = new Map();
+  const roots = [];
+  for (const c of changes) {
+    if (c.parent && byId.has(c.parent)) {
+      (childrenOf.get(c.parent) ?? childrenOf.set(c.parent, []).get(c.parent)).push(c);
+    } else roots.push(c);
+  }
+  return roots.map((lead) => {
+    const memberIds = [];
+    const visit = (c) => { memberIds.push(c.id); for (const ch of childrenOf.get(c.id) ?? []) visit(ch); };
+    visit(lead);
+    return { lead, memberIds };
+  });
 }

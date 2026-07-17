@@ -189,3 +189,89 @@ describe('mergeNarration — adversarial admission locks (T10/M4)', () => {
     expect(reg.node).not.toBe('bogus');
   });
 });
+
+// Fixture for chapters: two causal clusters + a standalone test change, with a breaking finding.
+const chFix = {
+  pr: { number: 1, title: 't', branch: 'main', description: '' },
+  graph: { nodes: [{ id: 'a', label: 'a.ts', kind: 'service' }], edges: [] },
+  files: { a: { name: 'a.ts', path: 'src/a.ts', kind: 'service', role: null, lines: [], calls: [], calledBy: [], changes: [], reach: [] } },
+  changes: [
+    { id: 'C1', symbol: 'f()', file: 'src/a.ts', kind: 'signature', type: 'primary', parent: null, whySource: null, why: null, diff: [], callSites: [], impacted: [], entryPoints: [], relates: [], focus: 'a', nodes: ['a'], edges: [], apiImpact: { breaking: true, text: '' } },
+    { id: 'C2', symbol: 'callsF()', file: 'src/a.ts', kind: 'callsite', type: 'derived', parent: 'C1', whySource: 'causal', why: 'traced', diff: [], callSites: [], impacted: [], entryPoints: [], relates: [], focus: 'a', nodes: ['a'], edges: [] },
+    { id: 'C3', symbol: 'log()', file: 'src/a.ts', kind: 'refactor', type: 'primary', parent: null, whySource: null, why: null, diff: [], callSites: [], impacted: [], entryPoints: [], relates: [], focus: 'a', nodes: ['a'], edges: [] },
+    { id: 'C4', symbol: 'orphan()', file: 'src/a.ts', kind: 'refactor', type: 'primary', parent: null, whySource: null, why: null, diff: [], callSites: [], impacted: [], entryPoints: [], relates: [], focus: 'a', nodes: ['a'], edges: [] },
+  ],
+  findings: [],
+};
+
+describe('mergeNarration — chapters', () => {
+  it('is undefined when narration supplies no chapters', () => {
+    const out = mergeNarration(chFix, {});
+    expect(out.chapters).toBeUndefined();
+  });
+
+  it('builds an exhaustive, disjoint partition and routes leftovers to Housekeeping', () => {
+    // narration groups C1 + C3, forgets C2 (a ripple) and C4 entirely
+    const out = mergeNarration(chFix, { chapters: [{ title: 'Core', summary: 's', changeIds: ['C1', 'C3'] }] });
+    const all = out.chapters.flatMap((ch) => ch.changeIds).sort();
+    expect(all).toEqual(['C1', 'C2', 'C3', 'C4']); // every change placed exactly once
+    const hk = out.chapters.find((ch) => ch.title === 'Housekeeping');
+    expect(hk.changeIds).toContain('C4');
+  });
+
+  it('keeps a causal cluster intact — a stranded ripple is pulled into its parent chapter', () => {
+    const out = mergeNarration(chFix, {
+      chapters: [
+        { title: 'Core', summary: '', changeIds: ['C1'] },      // parent here
+        { title: 'Elsewhere', summary: '', changeIds: ['C2'] },  // LLM stranded the ripple here
+      ],
+    });
+    const coreCh = out.chapters.find((ch) => ch.title === 'Core');
+    expect(coreCh.changeIds).toEqual(expect.arrayContaining(['C1', 'C2']));
+    // C2 must not also appear in Elsewhere (which should have been dropped as empty)
+    expect(out.chapters.filter((ch) => ch.changeIds.includes('C2'))).toHaveLength(1);
+  });
+
+  it('drops unknown change ids and keeps a change in only its first chapter', () => {
+    const out = mergeNarration(chFix, {
+      chapters: [
+        { title: 'One', summary: '', changeIds: ['C1', 'NOPE', 'C3'] },
+        { title: 'Two', summary: '', changeIds: ['C3', 'C4'] }, // C3 duplicate → first wins
+      ],
+    });
+    const one = out.chapters.find((ch) => ch.title === 'One');
+    const two = out.chapters.find((ch) => ch.title === 'Two');
+    expect(one.changeIds).toContain('C3');
+    expect(two.changeIds).not.toContain('C3');
+    expect(out.chapters.flatMap((ch) => ch.changeIds)).not.toContain('NOPE');
+  });
+
+  it('derives chapter severity from findings/breaking, not from narration', () => {
+    const out = mergeNarration(chFix, { chapters: [{ title: 'Core', summary: '', changeIds: ['C1', 'C2'] }, { title: 'Log', summary: '', changeIds: ['C3', 'C4'] }] });
+    const core = out.chapters.find((ch) => ch.title === 'Core');
+    const log = out.chapters.find((ch) => ch.title === 'Log');
+    expect(core.severity).toBe('high'); // C1 apiImpact.breaking
+    expect(log.severity).toBeNull();    // no findings/breaking
+  });
+
+  it('pins the most-consequential chapter first, keeping the LLM order for the rest', () => {
+    const out = mergeNarration(chFix, {
+      chapters: [
+        { title: 'Log', summary: '', changeIds: ['C3'] },        // LLM put the safe one first
+        { title: 'Core', summary: '', changeIds: ['C1', 'C2'] }, // breaking cluster
+        { title: 'Orphan', summary: '', changeIds: ['C4'] },
+      ],
+    });
+    expect(out.chapters[0].title).toBe('Core');  // breaking pinned to CH1
+    expect(out.chapters[0].id).toBe('CH1');
+    // the rest keep their LLM relative order: Log before Orphan
+    const restTitles = out.chapters.slice(1).map((ch) => ch.title);
+    expect(restTitles).toEqual(['Log', 'Orphan']);
+  });
+
+  it('orders members causally within a chapter (parent before ripple)', () => {
+    const out = mergeNarration(chFix, { chapters: [{ title: 'Core', summary: '', changeIds: ['C2', 'C1'] }] });
+    const core = out.chapters.find((ch) => ch.title === 'Core');
+    expect(core.changeIds.indexOf('C1')).toBeLessThan(core.changeIds.indexOf('C2'));
+  });
+});
