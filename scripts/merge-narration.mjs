@@ -26,7 +26,8 @@ export function mergeNarration(changeset, narration) {
       if (c.apiImpact && typeof c.apiImpact.breaking === 'boolean') {
         c.apiImpact = { breaking: c.apiImpact.breaking, text: incoming?.text ?? c.apiImpact.text };
       } else {
-        c.apiImpact = incoming;
+        // No analyzer verdict: the LLM may describe the change but may NOT assert a breaking badge.
+        c.apiImpact = { breaking: false, text: incoming?.text ?? '' };
       }
     }
     if (has(suggestions, c.id)) c.suggestion = suggestions[c.id];
@@ -53,6 +54,7 @@ export function mergeNarration(changeset, narration) {
   const probes = regressionProbes(cs);
   const probeByChange = new Map(probes.map((p) => [p.changeId, p]));
   let next = cs.findings.length + 1;
+  const SEVERITIES = new Set(['high', 'medium', 'low']);
   for (const r of narration?.regressions ?? []) {
     const probe = probeByChange.get(r?.probeChangeId);
     const evidence = Array.isArray(r?.evidence) ? r.evidence : [];
@@ -61,12 +63,40 @@ export function mergeNarration(changeset, narration) {
       console.warn(`[merge] dropped ungrounded regression for ${r?.probeChangeId ?? '?'} (cites ${evidence.map((e) => e?.file).join(', ') || 'nothing'})`);
       continue;
     }
+    // Fix 1: shape-validate each grounded entry INSIDE the loop. A bad severity/title/evidence must
+    // drop just this entry (warn + continue) — never fall through to validateChangeset and abort the
+    // whole merge (killing every why/role/apiImpact/explanation/other regression too).
+    if (!SEVERITIES.has(r?.severity)) {
+      console.warn(`[merge] dropped regression for ${r.probeChangeId}: bad severity ${JSON.stringify(r?.severity)}`);
+      continue;
+    }
+    if (typeof r?.title !== 'string' || r.title.trim() === '') {
+      console.warn(`[merge] dropped regression for ${r.probeChangeId}: missing/empty title`);
+      continue;
+    }
+    const evidenceOk = evidence.every(
+      (e) => typeof e?.file === 'string' && Number.isInteger(e?.line) && (e?.snippet === undefined || Array.isArray(e.snippet)),
+    );
+    if (!evidenceOk) {
+      console.warn(`[merge] dropped regression for ${r.probeChangeId}: malformed evidence`);
+      continue;
+    }
+    // Fix 2 (T10/M1): ground the node — it drives the graph red-highlight, so it must never point
+    // outside the grounded set. Do NOT trust r.node. Prefer the changeset node whose path matches
+    // the first cited evidence file; else fall back to the probe change's file node (its `focus`).
+    const evFile = evidence[0].file;
+    let node = Object.keys(cs.files).find((k) => cs.files[k]?.path === evFile);
+    if (!node) node = cs.changes.find((c) => c.id === r.probeChangeId)?.focus;
+    if (!node) {
+      console.warn(`[merge] dropped regression for ${r.probeChangeId}: could not ground node`);
+      continue;
+    }
     cs.findings.push({
       id: `F${next++}`,
       kind: 'behavioural-regression',
       source: 'inferred',
       changeId: r.probeChangeId,
-      node: r.node,
+      node,
       severity: r.severity,
       confidence: 'medium',
       title: r.title,
