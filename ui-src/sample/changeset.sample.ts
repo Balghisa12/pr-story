@@ -243,4 +243,27 @@ export const sampleChangeset: Changeset = {
         'Also assert the second call returns the same charge object, not just that the count stays at one — that pins the dedup contract, not only the side effect.',
     },
   ],
+  findings: [
+    {
+      id: 'F1', kind: 'contract-delta', source: 'deterministic', changeId: 'C1', node: 'payment',
+      severity: 'high', confidence: 'high', title: 'processPayment contract broke',
+      evidence: [{ file: 'src/services/payment.ts', line: 12, snippet: [{ t: 'add', text: 'export function processPayment(order: Order, idempotencyKey: string) {', n: 12 }] }],
+      detail: { kind: 'contract-delta', was: '(order: Order): Receipt', now: '(order: Order, idempotencyKey: string): Receipt', breaking: true },
+      explanation: 'Existing callers that omit the key now fail to type-check and must be updated.',
+    },
+    {
+      id: 'F2', kind: 'side-effect', source: 'deterministic', changeId: 'C1', node: 'payment',
+      severity: 'medium', confidence: 'medium', title: 'processPayment introduces a module-state side-effect',
+      evidence: [{ file: 'src/services/payment.ts', line: 18, snippet: [{ t: 'add', text: 'seen.add(idempotencyKey);', n: 18 }] }],
+      detail: { kind: 'side-effect', category: 'module-state', direction: 'modified' },
+      explanation: 'Dedup state lives in a module-level set, so it resets on restart and is not shared across workers.',
+    },
+    {
+      id: 'F3', kind: 'behavioural-regression', source: 'inferred', changeId: 'C1', node: 'retryJob',
+      severity: 'high', confidence: 'medium', title: 'Retry may skip legitimately-distinct charges',
+      evidence: [{ file: 'src/jobs/retry.job.ts', line: 24, snippet: [{ t: 'ctx', text: 'await processPayment(order, order.id);', n: 24 }] }],
+      detail: { kind: 'behavioural-regression' },
+      explanation: 'The job derives the key from order.id, so a retried-but-changed order reuses the key and is silently skipped.',
+    },
+  ],
 };

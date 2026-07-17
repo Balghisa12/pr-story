@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { buildFixtureRepo } from '../analyzer/__tests__/fixtureRepo.mjs';
 import { runAnalyzer } from '../analyze.mjs';
-import { buildNarrationBrief } from '../narration-brief.mjs';
+import { buildNarrationBrief, regressionProbes } from '../narration-brief.mjs';
 
 let repo;
 afterEach(() => repo?.cleanup());
@@ -30,5 +30,39 @@ describe('buildNarrationBrief', () => {
 
     // every file id shows up in the roles checklist
     for (const id of Object.keys(cs.files)) expect(brief).toContain(id);
+  });
+});
+
+const csWithFindings = {
+  pr: { number: 1, title: 'T' },
+  files: { a: { path: 'src/a.ts', kind: 'service' } },
+  changes: [{ id: 'C1', symbol: 'f()', kind: 'signature', type: 'primary', impacted: ['src/b.ts', 'src/c.ts'] }],
+  findings: [
+    { id: 'F1', kind: 'contract-delta', source: 'deterministic', severity: 'high', confidence: 'high', changeId: 'C1', title: 'f contract broke', detail: { kind: 'contract-delta', was: '(a)', now: '(a,b)', breaking: true } },
+    { id: 'F2', kind: 'side-effect', source: 'deterministic', severity: 'medium', confidence: 'high', changeId: 'C1', detail: { kind: 'side-effect', category: 'env', direction: 'added' } },
+  ],
+};
+
+describe('regressionProbes', () => {
+  it('builds a probe per change with a contract-delta/side-effect, listing consumer files', () => {
+    const probes = regressionProbes(csWithFindings);
+    expect(probes).toHaveLength(1);
+    expect(probes[0].changeId).toBe('C1');
+    expect(probes[0].consumerFiles).toEqual(['src/b.ts', 'src/c.ts']);
+    expect(probes[0].contractDelta.breaking).toBe(true);
+  });
+
+  it('caps consumer files at the given cap', () => {
+    const cs = { ...csWithFindings, changes: [{ ...csWithFindings.changes[0], impacted: ['a', 'b', 'c', 'd', 'e', 'f'] }] };
+    expect(regressionProbes(cs, { cap: 3 })[0].consumerFiles).toHaveLength(3);
+  });
+});
+
+describe('buildNarrationBrief findings sections', () => {
+  it('lists deterministic findings and a regressions instruction', async () => {
+    const brief = (await import('../narration-brief.mjs')).buildNarrationBrief(csWithFindings);
+    expect(brief).toMatch(/findingExplanations/);
+    expect(brief).toMatch(/F1/);
+    expect(brief).toMatch(/regressions/);
   });
 });

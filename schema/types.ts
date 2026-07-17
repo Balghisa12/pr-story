@@ -90,9 +90,46 @@ export interface Pr {
   summary?: string | null; // optional LLM overview of what the PR does + the behaviour change
 }
 
+export type FindingKind =
+  | 'contract-delta'
+  | 'unupdated-caller'
+  | 'side-effect'
+  | 'coverage-gap'
+  | 'behavioural-regression';
+export type FindingSource = 'deterministic' | 'inferred';
+export type Confidence = 'high' | 'medium' | 'low';
+
+export interface Evidence {
+  file: string;
+  line: number;
+  snippet: DiffLine[];
+}
+
+export type FindingDetail =
+  | { kind: 'contract-delta'; was: string; now: string; breaking: boolean }
+  | { kind: 'unupdated-caller'; expected: string; actual: string }
+  | { kind: 'side-effect'; category: 'module-state' | 'env' | 'io' | 'throw'; direction: 'added' | 'removed' | 'modified' }
+  | { kind: 'coverage-gap'; state: 'never-tested' | 'test-removed' }
+  | { kind: 'behavioural-regression' };
+
+export interface Finding {
+  id: string;
+  kind: FindingKind;
+  source: FindingSource;
+  changeId: string;
+  node: string;
+  severity: RiskSeverity;
+  confidence: Confidence;
+  title: string;
+  evidence: Evidence[];
+  detail: FindingDetail;
+  explanation?: string | null;
+}
+
 export interface Changeset {
   pr: Pr;
   graph: Graph;
   files: Record<string, FileModel>;
   changes: Change[];
+  findings?: Finding[];
 }

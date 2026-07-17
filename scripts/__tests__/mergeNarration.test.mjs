@@ -48,7 +48,9 @@ describe('mergeNarration', () => {
       risks: { C1: [{ node: 'b', severity: 'high', note: 'Caller not updated.' }] },
     });
     const byId = Object.fromEntries(out.changes.map((c) => [c.id, c]));
-    expect(byId.C1.apiImpact).toEqual({ breaking: true, text: 'Adds a required param.' });
+    // C1 has no analyzer apiImpact here, so a narration-only apiImpact is admitted with breaking
+    // forced to false (Fix 3): the LLM cannot mint a BREAKING badge the analyzer never asserted.
+    expect(byId.C1.apiImpact).toEqual({ breaking: false, text: 'Adds a required param.' });
     expect(byId.C1.suggestion).toBe('Consider a persistent store.');
     expect(byId.C1.risks).toEqual([{ node: 'b', severity: 'high', note: 'Caller not updated.' }]);
     // review layer applies even to causal-protected changes (it's additive, not a why)
@@ -70,5 +72,120 @@ describe('mergeNarration', () => {
 
   it('throws if the merged result violates the schema', () => {
     expect(() => mergeNarration(base, { why: { C1: { text: 'x', source: 'BOGUS' } }, roles: {} })).toThrow();
+  });
+});
+
+const withFindings = {
+  ...base,
+  files: {
+    ...base.files,
+    // src/b.ts is a real consumer of C1 (in its impacted set); give it a graph node so Fix 2's
+    // path→node lookup can ground a regression's node to it.
+    b: { name: 'b.ts', path: 'src/b.ts', kind: 'service', role: null, lines: [], calls: [], calledBy: [], changes: [], reach: [] },
+  },
+  changes: [
+    { ...base.changes[0], impacted: ['src/b.ts'], apiImpact: { breaking: true, text: '' } },
+    base.changes[1], base.changes[2],
+  ],
+  findings: [
+    { id: 'F1', kind: 'contract-delta', source: 'deterministic', changeId: 'C1', node: 'a', severity: 'high', confidence: 'high', title: 'f contract broke', evidence: [{ file: 'src/a.ts', line: 1, snippet: [] }], detail: { kind: 'contract-delta', was: '(a)', now: '(a,b)', breaking: true } },
+  ],
+};
+
+describe('mergeNarration — findings', () => {
+  it('attaches a Tier-A explanation by id (text only)', () => {
+    const out = mergeNarration(withFindings, { findingExplanations: { F1: 'Callers passing one arg now under-supply.' } });
+    expect(out.findings.find((f) => f.id === 'F1').explanation).toMatch(/under-supply/);
+  });
+
+  it('ignores an attempt to change a deterministic finding severity via explanation map', () => {
+    const out = mergeNarration(withFindings, { findingExplanations: { F1: 'x' } });
+    expect(out.findings.find((f) => f.id === 'F1').severity).toBe('high'); // unchanged
+  });
+
+  it('preserves analyzer breaking, taking only text from narration apiImpact', () => {
+    const out = mergeNarration(withFindings, { apiImpact: { C1: { breaking: false, text: 'Adds currency.' } } });
+    const c1 = out.changes.find((c) => c.id === 'C1');
+    expect(c1.apiImpact).toEqual({ breaking: true, text: 'Adds currency.' }); // breaking NOT overridden
+  });
+
+  it('admits a grounded Tier-B regression', () => {
+    const out = mergeNarration(withFindings, {
+      regressions: [{ probeChangeId: 'C1', node: 'a', severity: 'high', title: 'Under-charges', evidence: [{ file: 'src/b.ts', line: 4, snippet: [] }], explanation: 'b passes no currency.' }],
+    });
+    const reg = out.findings.find((f) => f.kind === 'behavioural-regression');
+    expect(reg.source).toBe('inferred');
+    expect(reg.evidence[0].file).toBe('src/b.ts');
+  });
+
+  it('drops a Tier-B regression that cites a file outside the probe', () => {
+    const out = mergeNarration(withFindings, {
+      regressions: [{ probeChangeId: 'C1', node: 'a', severity: 'high', title: 'x', evidence: [{ file: 'src/NOT-A-CONSUMER.ts', line: 1, snippet: [] }], explanation: 'y' }],
+    });
+    expect(out.findings.some((f) => f.kind === 'behavioural-regression')).toBe(false);
+  });
+
+  it('drops a Tier-B regression referencing an unknown probe', () => {
+    const out = mergeNarration(withFindings, {
+      regressions: [{ probeChangeId: 'C999', node: 'a', severity: 'high', title: 'x', evidence: [{ file: 'src/b.ts', line: 1, snippet: [] }], explanation: 'y' }],
+    });
+    expect(out.findings.some((f) => f.kind === 'behavioural-regression')).toBe(false);
+  });
+});
+
+// A fixture whose sole finding is INFERRED, to prove the Tier-A explanation guard is
+// deterministic-only (an inferred finding must never receive an explanation via the map).
+const withInferredFinding = {
+  ...withFindings,
+  findings: [
+    { id: 'F1', kind: 'behavioural-regression', source: 'inferred', changeId: 'C1', node: 'a', severity: 'medium', confidence: 'medium', title: 'inferred reg', evidence: [{ file: 'src/a.ts', line: 1, snippet: [] }], detail: { kind: 'behavioural-regression' } },
+  ],
+};
+
+describe('mergeNarration — adversarial admission locks (T10/M4)', () => {
+  it('does NOT attach a Tier-A explanation to an inferred finding', () => {
+    const out = mergeNarration(withInferredFinding, { findingExplanations: { F1: 'should be ignored' } });
+    const f1 = out.findings.find((f) => f.id === 'F1');
+    expect(f1.source).toBe('inferred');
+    expect(f1.explanation ?? null).toBeNull(); // deterministic-only guard held
+  });
+
+  it('ignores a non-string explanation value', () => {
+    const out = mergeNarration(withFindings, { findingExplanations: { F1: { x: 1 } } });
+    const f1 = out.findings.find((f) => f.id === 'F1');
+    expect(f1.explanation ?? null).toBeNull(); // non-string dropped, not stringified/attached
+  });
+
+  it('drops a Tier-B regression whose evidence mixes a valid + an invalid file (every-semantics)', () => {
+    const out = mergeNarration(withFindings, {
+      regressions: [{
+        probeChangeId: 'C1', node: 'a', severity: 'high', title: 'x',
+        evidence: [{ file: 'src/b.ts', line: 4, snippet: [] }, { file: 'src/NOT-A-CONSUMER.ts', line: 2, snippet: [] }],
+        explanation: 'y',
+      }],
+    });
+    expect(out.findings.some((f) => f.kind === 'behavioural-regression')).toBe(false);
+  });
+
+  it('drops a grounded regression with a bad severity WITHOUT aborting the merge (Fix 1)', () => {
+    let out;
+    expect(() => {
+      out = mergeNarration(withFindings, {
+        prSummary: 'still applied',
+        regressions: [{ probeChangeId: 'C1', node: 'b', severity: 'critical', title: 'x', evidence: [{ file: 'src/b.ts', line: 4, snippet: [] }], explanation: 'y' }],
+      });
+    }).not.toThrow();
+    expect(out.findings.some((f) => f.kind === 'behavioural-regression')).toBe(false);
+    expect(out.pr.summary).toBe('still applied'); // rest of the merge survived the bad entry
+  });
+
+  it('grounds an admitted regression node to a real changeset node, ignoring a bogus narration node (Fix 2)', () => {
+    const out = mergeNarration(withFindings, {
+      regressions: [{ probeChangeId: 'C1', node: 'bogus', severity: 'high', title: 'Under-charges', evidence: [{ file: 'src/b.ts', line: 4, snippet: [] }], explanation: 'z' }],
+    });
+    const reg = out.findings.find((f) => f.kind === 'behavioural-regression');
+    expect(reg).toBeDefined();
+    expect(reg.node).toBe('b'); // files['b'].path === 'src/b.ts' — grounded, not 'bogus'
+    expect(reg.node).not.toBe('bogus');
   });
 });
