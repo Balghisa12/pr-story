@@ -289,4 +289,34 @@ export const sampleChangeset: Changeset = {
       severity: null,
     },
   ],
+  blocks: [
+    {
+      id: 'B1',
+      file: 'src/services/payment.ts',
+      title: 'Dedup processPayment on a key',
+      explanation: 'processPayment takes a required idempotencyKey and short-circuits when the key was already seen, so a retried charge runs at most once.',
+      changeIds: ['C1', 'C2'],
+    },
+    {
+      id: 'B2',
+      file: 'src/routes/checkout.ts',
+      title: 'Pass a key from the checkout route',
+      explanation: 'The checkout handler forwards a request-scoped idempotency key into processPayment.',
+      changeIds: ['C3'],
+    },
+    {
+      id: 'B3',
+      file: 'src/jobs/retry.job.ts',
+      title: 'Pass the order id as key from retry',
+      explanation: 'The retry job reuses the order id as the idempotency key so a re-enqueued charge dedups.',
+      changeIds: ['C4'],
+    },
+    {
+      id: 'B4',
+      file: 'test/payment.test.ts',
+      title: 'Regression test for retry dedup',
+      explanation: 'Asserts a second charge with the same key is skipped.',
+      changeIds: ['C5'],
+    },
+  ],
 };

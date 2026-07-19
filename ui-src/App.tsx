@@ -157,7 +157,7 @@ export function App({ changeset }: { changeset: Changeset }) {
       <div className="grid">
       <div className="col" data-testid="spine">
         {chapters && chapters.length > 0 ? (
-          <ChapterSpine chapters={chapters} changes={ordered} currentId={currentChangeId} onSelect={setCurrentChangeId} />
+          <ChapterSpine chapters={chapters} changes={ordered} currentId={currentChangeId} onSelect={setCurrentChangeId} blocks={changeset.blocks} />
         ) : (
           <CausalSpine changes={ordered} currentId={currentChangeId} onSelect={setCurrentChangeId} />
         )}

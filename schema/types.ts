@@ -137,6 +137,17 @@ export interface Chapter {
   severity: RiskSeverity | null;  // max severity across members (drives the chapter risk dot)
 }
 
+// A logical block: an intent-coherent group of a single file's change-units, with an
+// explanation. Produced by narration, validated in merge (per-file partition, single-file,
+// leftovers → an "Other edits" block). Optional — absent => a file lists its changes flat.
+export interface Block {
+  id: string;           // 'B1', 'B2', …
+  file: string;         // repo-relative path; every member change lives in this file
+  title: string;        // the logical edit, a few words
+  explanation: string;  // 1–2 sentences: what this block does
+  changeIds: string[];  // member change-units, in line/causal order
+}
+
 export interface Changeset {
   pr: Pr;
   graph: Graph;
@@ -144,4 +155,5 @@ export interface Changeset {
   changes: Change[];
   findings?: Finding[];
   chapters?: Chapter[];
+  blocks?: Block[];
 }

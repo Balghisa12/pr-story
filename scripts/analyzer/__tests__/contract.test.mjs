@@ -79,3 +79,14 @@ describe('contract fingerprint + diff', () => {
     expect(d.breaking).toBe(true);
   });
 });
+
+describe('blocks schema', () => {
+  it('accepts a changeset with a valid block', () => {
+    const cs = { ...minimal, blocks: [{ id: 'B1', file: 'src/a.ts', title: 'x', explanation: 'y', changeIds: ['C1'] }] };
+    expect(() => validateChangeset(cs)).not.toThrow();
+  });
+  it('rejects a block missing a required field', () => {
+    const cs = { ...minimal, blocks: [{ id: 'B1', file: 'src/a.ts', title: 'x', changeIds: ['C1'] }] }; // no explanation
+    expect(() => validateChangeset(cs)).toThrow();
+  });
+});

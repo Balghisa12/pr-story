@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Chapter, Change } from '../../schema/types';
+import type { Block, Chapter, Change } from '../../schema/types';
 import { typeColor } from '../theme';
 
 const kindLabel: Record<string, string> = {
@@ -38,13 +38,20 @@ export function ChapterSpine({
   changes,
   currentId,
   onSelect,
+  blocks,
 }: {
   chapters: Chapter[];
   changes: Change[];
   currentId: string;
   onSelect: (id: string) => void;
+  blocks?: Block[];
 }) {
   const byId = new Map(changes.map((c) => [c.id, c]));
+  const blocksByFile = new Map<string, Block[]>();
+  for (const b of blocks ?? []) {
+    if (!blocksByFile.has(b.file)) blocksByFile.set(b.file, []);
+    blocksByFile.get(b.file)!.push(b);
+  }
   const currentChapter = chapters.find((ch) => ch.changeIds.includes(currentId));
   const currentFile = byId.get(currentId)?.file;
   const fileKey = (chId: string, file: string) => `${chId}::${file}`;
@@ -77,6 +84,38 @@ export function ChapterSpine({
     setOpenChapters((s) => (s.has(ch.id) ? s : new Set(s).add(ch.id)));
     const first = ch.changeIds[0];
     if (first) onSelect(first);
+  };
+
+  const changeRow = (cid: string) => {
+    const c = byId.get(cid);
+    if (!c) return null;
+    const derived = c.type === 'derived';
+    const active = c.id === currentId;
+    const color = typeColor[c.type];
+    return (
+      <div
+        key={c.id}
+        role="listitem"
+        data-testid={`spine-row-${c.id}`}
+        aria-current={active ? 'true' : 'false'}
+        onClick={() => onSelect(c.id)}
+        style={{
+          position: 'relative', display: 'flex', alignItems: 'center', gap: 8,
+          padding: '5px 14px 5px 58px', cursor: 'pointer',
+          background: active ? 'var(--raised)' : 'transparent',
+          boxShadow: active ? `inset 16px 0 30px -22px ${color}` : 'none',
+        }}
+      >
+        {derived && <span aria-hidden style={{ position: 'absolute', left: 44, color: 'var(--fg-mute)', fontSize: 11 }}>↳</span>}
+        <span aria-hidden style={{ width: 6, height: 6, borderRadius: '50%', flexShrink: 0, background: color }} />
+        <span style={{ fontSize: 12.5, color: active ? 'var(--fg)' : 'var(--fg-dim)', fontWeight: active ? 600 : 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
+          {c.symbol}
+        </span>
+        <span className="mono" style={{ fontSize: 9, letterSpacing: '.06em', textTransform: 'uppercase', color: active ? color : 'var(--fg-mute)', flexShrink: 0 }}>
+          {kindLabel[c.kind] ?? c.kind}
+        </span>
+      </div>
+    );
   };
 
   return (
@@ -157,37 +196,32 @@ export function ChapterSpine({
                           <span className="mono" style={{ fontSize: 11.5, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
                           <span className="mono" style={{ fontSize: 10, color: 'var(--fg-mute)', flexShrink: 0 }}>{g.changeIds.length}</span>
                         </button>
-                        {fileOpen && g.changeIds.map((cid) => {
-                          const c = byId.get(cid);
-                          if (!c) return null;
-                          const derived = c.type === 'derived';
-                          const active = c.id === currentId;
-                          const color = typeColor[c.type];
-                          return (
-                            <div
-                              key={c.id}
-                              role="listitem"
-                              data-testid={`spine-row-${c.id}`}
-                              aria-current={active ? 'true' : 'false'}
-                              onClick={() => onSelect(c.id)}
-                              style={{
-                                position: 'relative', display: 'flex', alignItems: 'center', gap: 8,
-                                padding: '5px 14px 5px 48px', cursor: 'pointer',
-                                background: active ? 'var(--raised)' : 'transparent',
-                                boxShadow: active ? `inset 16px 0 30px -22px ${color}` : 'none',
-                              }}
-                            >
-                              {derived && <span aria-hidden style={{ position: 'absolute', left: 34, color: 'var(--fg-mute)', fontSize: 11 }}>↳</span>}
-                              <span aria-hidden style={{ width: 6, height: 6, borderRadius: '50%', flexShrink: 0, background: color }} />
-                              <span style={{ fontSize: 12.5, color: active ? 'var(--fg)' : 'var(--fg-dim)', fontWeight: active ? 600 : 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
-                                {c.symbol}
-                              </span>
-                              <span className="mono" style={{ fontSize: 9, letterSpacing: '.06em', textTransform: 'uppercase', color: active ? color : 'var(--fg-mute)', flexShrink: 0 }}>
-                                {kindLabel[c.kind] ?? c.kind}
-                              </span>
+                        {fileOpen && (() => {
+                          // File → blocks → changes. Blocks group this file's units with an
+                          // explanation; fall back to a flat change list when no blocks exist.
+                          const fileBlocks = (blocksByFile.get(g.file) ?? [])
+                            .map((b) => ({ block: b, members: b.changeIds.filter((id) => g.changeIds.includes(id)) }))
+                            .filter((x) => x.members.length > 0);
+                          if (fileBlocks.length === 0) return g.changeIds.map(changeRow);
+                          return fileBlocks.map(({ block: b, members }) => (
+                            <div key={b.id} data-testid={`block-${b.id}`}>
+                              <button
+                                data-testid={`block-head-${b.id}`}
+                                onClick={() => members[0] && onSelect(members[0])}
+                                style={{ width: '100%', font: 'inherit', textAlign: 'left', cursor: 'pointer', background: 'transparent', border: 'none', padding: '6px 14px 4px 44px', display: 'block' }}
+                              >
+                                <span style={{ display: 'flex', alignItems: 'baseline', gap: 7 }}>
+                                  <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--fg-dim)', flex: 1, minWidth: 0, lineHeight: 1.3 }}>{b.title}</span>
+                                  <span className="mono" style={{ fontSize: 9.5, color: 'var(--fg-mute)', flexShrink: 0 }}>{members.length}</span>
+                                </span>
+                                {b.explanation && (
+                                  <span style={{ display: 'block', marginTop: 3, fontSize: 11.5, lineHeight: 1.45, color: 'var(--fg-mute)' }}>{b.explanation}</span>
+                                )}
+                              </button>
+                              {members.map(changeRow)}
                             </div>
-                          );
-                        })}
+                          ));
+                        })()}
                       </div>
                     );
                   })}

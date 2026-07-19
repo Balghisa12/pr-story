@@ -112,8 +112,61 @@ export function mergeNarration(changeset, narration) {
   const chapters = buildChapters(cs, narration?.chapters);
   if (chapters) cs.chapters = chapters;
 
+  // Blocks: within each file, a logical grouping of its change-units + an explanation.
+  const blocks = buildBlocks(cs, narration?.blocks);
+  if (blocks) cs.blocks = blocks;
+
   validateChangeset(cs); // throws on any contract violation (e.g. bad whySource enum)
   return cs;
+}
+
+// Turn narration.blocks into validated Block[], or undefined if none supplied. Rules:
+//   - known change ids only; a change belongs to exactly one block (first placement wins)
+//   - a block is single-file: its file = the file of its first member; members from another
+//     file are dropped (they fall through to their own file's "Other edits")
+//   - every change lands in a block; per-file leftovers collect into an "Other edits" block
+//   - members ordered by the changeset's (causal/line) order
+export function buildBlocks(cs, narrationBlocks) {
+  if (!Array.isArray(narrationBlocks) || narrationBlocks.length === 0) return undefined;
+  const changeById = new Map(cs.changes.map((c) => [c.id, c]));
+  const validIds = new Set(changeById.keys());
+  const assign = new Set();
+
+  const blocks = narrationBlocks.map((b, idx) => ({
+    title: typeof b?.title === 'string' && b.title.trim() ? b.title.trim() : `Block ${idx + 1}`,
+    explanation: typeof b?.explanation === 'string' ? b.explanation : '',
+    file: null,
+    members: [],
+    _idx: idx,
+  }));
+
+  narrationBlocks.forEach((b, idx) => {
+    for (const cid of Array.isArray(b?.changeIds) ? b.changeIds : []) {
+      if (!validIds.has(cid) || assign.has(cid)) continue;
+      const file = changeById.get(cid).file;
+      if (blocks[idx].file === null) blocks[idx].file = file;
+      if (file !== blocks[idx].file) continue; // single-file: drop a cross-file member
+      assign.add(cid);
+      blocks[idx].members.push(cid);
+    }
+  });
+
+  // per-file leftovers → an "Other edits" block for that file
+  const leftoverByFile = new Map();
+  for (const c of cs.changes) {
+    if (assign.has(c.id)) continue;
+    if (!leftoverByFile.has(c.file)) leftoverByFile.set(c.file, []);
+    leftoverByFile.get(c.file).push(c.id);
+  }
+  for (const [file, ids] of leftoverByFile) {
+    blocks.push({ title: 'Other edits', explanation: '', file, members: ids, _idx: blocks.length });
+  }
+
+  const order = new Map(cs.changes.map((c, i) => [c.id, i]));
+  const live = blocks.filter((b) => b.members.length > 0);
+  for (const b of live) b.members.sort((a, z) => order.get(a) - order.get(z));
+  live.sort((a, b) => a._idx - b._idx);
+  return live.map((b, i) => ({ id: `B${i + 1}`, file: b.file, title: b.title, explanation: b.explanation, changeIds: b.members }));
 }
 
 const SEV_RANK = { high: 3, medium: 2, low: 1 };

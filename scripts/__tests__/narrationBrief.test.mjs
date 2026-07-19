@@ -96,3 +96,19 @@ describe('chapters brief section + causalClusters', () => {
     expect(brief).toMatch(/Housekeeping/);
   });
 });
+
+describe('blocks brief section', () => {
+  it('lists each file with its change-units and the grouping instruction', () => {
+    const cs = {
+      pr: { number: 1, title: 'T' }, files: { a: { path: 'src/a.ts', kind: 'service' } },
+      changes: [
+        { id: 'C1', symbol: 'f()', kind: 'signature', type: 'primary', parent: null, file: 'src/a.ts', impacted: [] },
+        { id: 'C2', symbol: 'g()', kind: 'refactor', type: 'primary', parent: null, file: 'src/a.ts', impacted: [] },
+      ],
+      findings: [],
+    };
+    const brief = buildNarrationBrief(cs);
+    expect(brief).toMatch(/## blocks/);
+    expect(brief).toMatch(/src\/a\.ts: C1 f\(\), C2 g\(\)/);
+  });
+});

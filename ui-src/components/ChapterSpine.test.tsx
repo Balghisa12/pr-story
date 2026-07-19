@@ -6,6 +6,7 @@ import { sampleChangeset } from '../sample/changeset.sample';
 
 const chapters = sampleChangeset.chapters!;
 const changes = sampleChangeset.changes;
+const blocks = sampleChangeset.blocks!;
 
 describe('ChapterSpine', () => {
   it('renders the chapters as a table of contents (chapter rows, not a flat change list)', () => {
@@ -55,6 +56,28 @@ describe('ChapterSpine', () => {
     render(<ChapterSpine chapters={chapters} changes={changes} currentId="C1" onSelect={onSelect} />);
     await userEvent.click(screen.getByTestId('chapter-toggle-CH2')); // fold/unfold only
     expect(onSelect).not.toHaveBeenCalled();
+  });
+
+  it('renders logical blocks (title + explanation) with member changes nested, when blocks are given', () => {
+    // CH1 → payment.ts is current+open; B1 groups C1,C2 there with an explanation
+    render(<ChapterSpine chapters={chapters} changes={changes} blocks={blocks} currentId="C1" onSelect={() => {}} />);
+    expect(screen.getByTestId('block-B1')).toBeInTheDocument();
+    expect(screen.getByText('Dedup processPayment on a key')).toBeInTheDocument();
+    expect(screen.getByText(blocks[0].explanation)).toBeInTheDocument();
+    expect(screen.getByTestId('spine-row-C1')).toBeInTheDocument(); // member nested under the block
+  });
+
+  it('clicking a block head selects its first member', async () => {
+    const onSelect = vi.fn();
+    render(<ChapterSpine chapters={chapters} changes={changes} blocks={blocks} currentId="C1" onSelect={onSelect} />);
+    await userEvent.click(screen.getByTestId('block-head-B1'));
+    expect(onSelect).toHaveBeenCalledWith('C1');
+  });
+
+  it('falls back to a flat change list when no blocks are provided', () => {
+    render(<ChapterSpine chapters={chapters} changes={changes} currentId="C1" onSelect={() => {}} />);
+    expect(screen.queryByTestId('block-B1')).toBeNull();
+    expect(screen.getByTestId('spine-row-C1')).toBeInTheDocument();
   });
 
   it('expands a file on click and selects a member change', async () => {

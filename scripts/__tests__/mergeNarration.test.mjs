@@ -275,3 +275,42 @@ describe('mergeNarration — chapters', () => {
     expect(core.changeIds.indexOf('C1')).toBeLessThan(core.changeIds.indexOf('C2'));
   });
 });
+
+describe('mergeNarration — blocks', () => {
+  it('is undefined when narration supplies no blocks', () => {
+    expect(mergeNarration(chFix, {}).blocks).toBeUndefined();
+  });
+
+  it('partitions a file\'s changes into blocks and preserves the explanation', () => {
+    const out = mergeNarration(chFix, { blocks: [{ file: 'src/a.ts', title: 'Core', explanation: 'the why', changeIds: ['C1', 'C2'] }] });
+    const b1 = out.blocks.find((b) => b.title === 'Core');
+    expect(b1.explanation).toBe('the why');
+    expect(b1.file).toBe('src/a.ts');
+    expect(b1.changeIds).toEqual(['C1', 'C2']);
+    expect(b1.id).toBe('B1');
+  });
+
+  it('drops unknown ids and collects leftovers into an "Other edits" block per file', () => {
+    const out = mergeNarration(chFix, { blocks: [{ file: 'src/a.ts', title: 'Core', explanation: '', changeIds: ['C1', 'NOPE'] }] });
+    const all = out.blocks.flatMap((b) => b.changeIds).sort();
+    expect(all).toEqual(['C1', 'C2', 'C3', 'C4']); // every real change placed once
+    expect(all).not.toContain('NOPE');
+    expect(out.blocks.some((b) => b.title === 'Other edits')).toBe(true);
+  });
+
+  it('keeps a block single-file: a cross-file member is dropped from it', () => {
+    // chFix: C1..C4 all in src/a.ts, so craft a fixture with a second file
+    const twoFile = {
+      ...chFix,
+      files: { a: chFix.files.a, b: { name: 'b.ts', path: 'src/b.ts', kind: 'service', role: null, lines: [], calls: [], calledBy: [], changes: [], reach: [] } },
+      changes: [...chFix.changes, { id: 'C5', symbol: 'z()', file: 'src/b.ts', kind: 'refactor', type: 'primary', parent: null, whySource: null, why: null, diff: [], callSites: [], impacted: [], entryPoints: [], relates: [], focus: 'b', nodes: ['b'], edges: [] }],
+    };
+    const out = mergeNarration(twoFile, { blocks: [{ file: 'src/a.ts', title: 'Mixed', explanation: '', changeIds: ['C1', 'C5'] }] });
+    const mixed = out.blocks.find((b) => b.title === 'Mixed');
+    expect(mixed.changeIds).toEqual(['C1']);        // C5 (src/b.ts) dropped from the src/a.ts block
+    expect(mixed.file).toBe('src/a.ts');
+    // C5 re-collected into its own file's Other edits
+    const other = out.blocks.find((b) => b.file === 'src/b.ts');
+    expect(other.changeIds).toContain('C5');
+  });
+});

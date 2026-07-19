@@ -118,6 +118,18 @@ export function buildNarrationBrief(changeset) {
   } else p('- (no changes)');
   p();
 
+  p('## blocks — within EACH file, group its change-units into logical blocks with an explanation:');
+  if (changes.length) {
+    const byFile = new Map();
+    for (const c of changes) {
+      if (!byFile.has(c.file)) byFile.set(c.file, []);
+      byFile.get(c.file).push(c);
+    }
+    for (const [file, cs2] of byFile) p(`- ${file}: ${cs2.map((c) => `${c.id} ${c.symbol}`).join(', ')}`);
+    p('  Return blocks: [{ file, title, explanation, changeIds:[...] }]. Each block groups change-units from ONE file into a coherent edit. title = the logical change in a few words; explanation = 1–2 grounded sentences on what it does. A change belongs to one block; anything you leave out is auto-collected into an "Other edits" block for its file.');
+  } else p('- (no changes)');
+  p();
+
   p('## Definition of done');
   p('- [ ] every primary/inferred change has a real, specific, grounded why');
   p('- [ ] every touched file and its neighbours has a specific role');
