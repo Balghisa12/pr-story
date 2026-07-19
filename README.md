@@ -38,7 +38,19 @@ Open the walkthrough and you see three panels plus a PR overview:
 
 ## Install & use
 
-The reliable path today is a **local clone loaded as a dev-plugin** (runtime deps aren't yet bundled for a one-click marketplace install — see [Status](#status)).
+### From the marketplace (recommended)
+
+```
+/plugin marketplace add Balghisa12/pr-story
+/plugin install pr-walkthrough@pr-walkthrough
+```
+
+That's it. On the **first session after install**, a SessionStart hook installs the analyzer's
+runtime dependencies (`ts-morph`, the MCP SDK, …) into the plugin's data dir — a one-time
+~30-second step that needs `npm` on your PATH; every session after is instant. The built
+walkthrough UI ships with the plugin, so nothing else to build. Requires Node 20+ and `npm`.
+
+### From a local clone (for development)
 
 ```bash
 git clone git@github.com:Balghisa12/pr-story.git
@@ -49,17 +61,10 @@ npm run build          # builds the walkthrough UI into ui/
 
 Then load it in Claude Code, either way:
 
-**A. Per session (dev-plugin):**
-```bash
-claude --plugin-dir /path/to/pr-story
-```
+**A. Per session (dev-plugin):** `claude --plugin-dir /path/to/pr-story`
+**B. Every session (skills-dir symlink):** `ln -s /path/to/pr-story ~/.claude/skills/pr-walkthrough`
 
-**B. Every session (skills-dir symlink):**
-```bash
-ln -s /path/to/pr-story ~/.claude/skills/pr-walkthrough
-```
-
-Now, from inside any repository you want to review:
+Either way, from inside any repository you want to review:
 
 ```
 /pr-walkthrough:review              # review the current working diff
@@ -139,10 +144,9 @@ Design and implementation notes live in `docs/superpowers/specs/` and `docs/supe
 
 ## Status
 
-**Working:** the analyzer, `findings[]` (contract deltas, un-updated callers, side-effects, coverage gaps), grounded behavioural-regression narration, chaptered narrative, and the local web walkthrough — end-to-end via the local dev-plugin / skills-dir install above.
+**Working:** the analyzer, `findings[]` (contract deltas, un-updated callers, side-effects, coverage gaps), grounded behavioural-regression narration, chaptered narrative + logical blocks, and the local web walkthrough — end-to-end, installable **from the marketplace** (SessionStart hook bootstraps deps into the plugin data dir) or from a local clone.
 
 **Pending:**
-- **One-click marketplace install** — needs a distribution pass to bundle/bootstrap runtime deps (`ts-morph`, the MCP SDK) into the plugin cache dir. Until then, use the local-clone install.
 - **Posting to GitHub** — comment posting is designed but not enabled; review is always human-in-the-loop and never auto-posts.
 
 ## Guardrails

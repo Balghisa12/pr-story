@@ -1,7 +1,10 @@
 node_modules/
 dist/
-ui/
 docs/assets/
 docs/index.html
 .pr-walkthrough/
 *.log
+
+# ui/ is the built walkthrough — committed so a marketplace-installed plugin ships with it
+# (rebuilt on release via `npm run build`). Ignore only its source-map noise.
+ui/**/*.map
