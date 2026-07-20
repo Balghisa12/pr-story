@@ -9,6 +9,7 @@ import { assignCausality } from '../causal.mjs';
 import { buildFileGraph } from '../fileGraph.mjs';
 import { findEntryPoints } from '../entryPoints.mjs';
 import { computeReachability } from '../reachability.mjs';
+import { makeBudget } from '../budget.mjs';
 
 let repo;
 afterEach(() => repo?.cleanup());
@@ -38,6 +39,21 @@ describe('entry points + reachability', () => {
     expect(perChange[sig.id].impacted).toEqual(
       expect.arrayContaining(['src/routes/checkout.ts', 'src/jobs/retry.job.ts']),
     );
+  });
+
+  it('degrades to empty (valid) blast radius when the reference budget is exhausted', () => {
+    repo = buildFixtureRepo();
+    const project = loadProject(repo.dir);
+    const graph = buildFileGraph(project, repo.dir);
+    const eps = findEntryPoints(project, repo.dir, graph.kinds, graph.idMap);
+    const units = extractChangeUnits(parseDiff(gitDiff(repo.dir, repo.base, repo.head)), project, repo.dir);
+    const changes = assignCausality(units, project, repo.dir);
+    // Zero budget: no findReferences allowed → every change gets empty impacted/entryPoints, no throw.
+    const { perChange } = computeReachability(changes, project, repo.dir, graph, eps, makeBudget({ maxRefCalls: 0 }));
+    for (const c of changes) {
+      expect(perChange[c.id].impacted).toEqual([]);
+      expect(perChange[c.id].entryPoints).toEqual([]);
+    }
   });
 
   it('emits job entry points only for exported functions, not types or consts', () => {

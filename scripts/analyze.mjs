@@ -11,6 +11,7 @@ import { computeReachability } from './analyzer/reachability.mjs';
 import { headProvenance, applyCommitProvenance } from './analyzer/provenance.mjs';
 import { assembleChangeset } from './analyzer/assemble.mjs';
 import { buildNarrationBrief } from './narration-brief.mjs';
+import { makeBudget } from './analyzer/budget.mjs';
 import { isMain } from './is-main.mjs';
 
 function defaultBase(repo, head) {
@@ -20,7 +21,7 @@ function defaultBase(repo, head) {
   return runGit(repo, ['rev-parse', `${head}~1`]).trim();
 }
 
-export function runAnalyzer({ repo, base, head = 'HEAD', out, write = true, prNumber = 0 }) {
+export function runAnalyzer({ repo, base, head = 'HEAD', out, write = true, prNumber = 0, timeoutMs, maxRefCalls }) {
   // Downstream path math (rel(repo, sourceFile)) assumes an absolute repo root; ts-morph
   // reports absolute paths, so a relative --repo (e.g. ".") would match nothing and silently
   // produce an empty changeset. Normalize to absolute up front.
@@ -28,13 +29,18 @@ export function runAnalyzer({ repo, base, head = 'HEAD', out, write = true, prNu
   const resolvedHead = runGit(repo, ['rev-parse', '--short', head]).trim();
   const resolvedBase = (base ? runGit(repo, ['rev-parse', '--short', base]) : defaultBase(repo, resolvedHead)).trim();
 
+  // Shared reference-search budget: bounds ts-morph findReferences so a huge monorepo terminates
+  // with partial (still valid) blast radius instead of spinning. Generous defaults — normal repos
+  // never hit them; see budget.mjs.
+  const budget = makeBudget({ timeoutMs, maxRefCalls });
+
   const fileDiffs = parseDiff(gitDiff(repo, resolvedBase, resolvedHead));
   const project = loadProject(repo);
   const graph = buildFileGraph(project, repo);
   const units = extractChangeUnits(fileDiffs, project, repo);
-  const changes = assignCausality(units, project, repo);
+  const changes = assignCausality(units, project, repo, budget);
   const entryPoints = findEntryPoints(project, repo, graph.kinds, graph.idMap);
-  const reach = computeReachability(changes, project, repo, graph, entryPoints);
+  const reach = computeReachability(changes, project, repo, graph, entryPoints, budget);
 
   const prov = headProvenance(repo, resolvedHead);
   applyCommitProvenance(changes.filter((c) => c.type === 'primary'), prov);
@@ -46,7 +52,7 @@ export function runAnalyzer({ repo, base, head = 'HEAD', out, write = true, prNu
     description: prov.body || '',
   };
 
-  const changeset = assembleChangeset({ repo, base: resolvedBase, head: resolvedHead, fileDiffs, project, graph, changes, reach, entryPoints, prMeta });
+  const changeset = assembleChangeset({ repo, base: resolvedBase, head: resolvedHead, fileDiffs, project, graph, changes, reach, entryPoints, prMeta, budget });
 
   if (write) {
     const target = out ?? join(repo, 'changeset.json');
@@ -65,8 +71,12 @@ function parseArgs(argv) {
 // CLI entry (only when run directly, not when imported by tests)
 if (isMain(import.meta.url)) {
   const a = parseArgs(process.argv.slice(2));
-  if (!a.repo) { console.error('usage: node scripts/analyze.mjs --repo <path> [--base ref] [--head ref] [--out file] [--pr n]'); process.exit(1); }
-  const { changeset, out } = runAnalyzer({ repo: a.repo, base: a.base, head: a.head ?? 'HEAD', out: a.out, prNumber: Number(a.pr ?? 0), write: true });
+  if (!a.repo) { console.error('usage: node scripts/analyze.mjs --repo <path> [--base ref] [--head ref] [--out file] [--pr n] [--timeout sec] [--max-ref-calls n]'); process.exit(1); }
+  const { changeset, out } = runAnalyzer({
+    repo: a.repo, base: a.base, head: a.head ?? 'HEAD', out: a.out, prNumber: Number(a.pr ?? 0), write: true,
+    timeoutMs: a.timeout ? Number(a.timeout) * 1000 : undefined,
+    maxRefCalls: a['max-ref-calls'] ? Number(a['max-ref-calls']) : undefined,
+  });
   console.log(`wrote ${out}\n`);
   console.log(buildNarrationBrief(changeset));
 }

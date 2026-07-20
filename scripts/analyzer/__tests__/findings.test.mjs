@@ -117,3 +117,12 @@ describe('findings orchestration', () => {
     expect(cs.findings.every((f, i, a) => i === 0 || (({ high: 0, medium: 1, low: 2 })[a[i - 1].severity] <= ({ high: 0, medium: 1, low: 2 })[f.severity]))).toBe(true);
   });
 });
+
+describe('detectUnupdatedCallers (budget/typecheck guards)', () => {
+  it('returns [] and skips the typecheck pass when there is no signature change', () => {
+    repo = buildFindingsRepo();
+    const ctx = analyzeCtx(repo);
+    const noSig = { ...ctx, changes: ctx.changes.filter((c) => c.kind !== 'signature') };
+    expect(detectUnupdatedCallers(noSig)).toEqual([]);
+  });
+});

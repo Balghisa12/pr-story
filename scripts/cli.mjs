@@ -24,8 +24,10 @@ function parseFlags(argv) {
 const HELP = `pr-walkthrough — grounded, visual PR review
 
 usage:
-  pr-walkthrough analyze --repo <path> [--base <ref>] [--head <ref>] [--out changeset.json] [--pr <n>]
+  pr-walkthrough analyze --repo <path> [--base <ref>] [--head <ref>] [--out changeset.json] [--pr <n>] [--timeout <sec>] [--max-ref-calls <n>]
       Analyze a repo's diff into changeset.json, then print the narration brief to fill in.
+      On very large monorepos, lower --timeout / --max-ref-calls to bound blast-radius search
+      (it degrades to partial results rather than hanging).
   pr-walkthrough merge <changeset.json> <narration.json> [out.json]
       Apply narration (why / roles / chapters / blocks / regressions) and re-validate.
   pr-walkthrough serve [--changeset changeset.json] [--port 4173] [--open]
@@ -39,9 +41,11 @@ const { a, pos } = parseFlags(rest);
 async function main() {
   switch (cmd) {
     case 'analyze': {
-      if (!a.repo) throw new Error('usage: pr-walkthrough analyze --repo <path> [--base ref] [--head ref] [--out file] [--pr n]');
+      if (!a.repo) throw new Error('usage: pr-walkthrough analyze --repo <path> [--base ref] [--head ref] [--out file] [--pr n] [--timeout sec] [--max-ref-calls n]');
       const { changeset, out } = runAnalyzer({
         repo: a.repo, base: a.base, head: a.head ?? 'HEAD', out: a.out, prNumber: Number(a.pr ?? 0), write: true,
+        timeoutMs: a.timeout ? Number(a.timeout) * 1000 : undefined,
+        maxRefCalls: a['max-ref-calls'] ? Number(a['max-ref-calls']) : undefined,
       });
       console.log(`wrote ${out}\n`);
       console.log(buildNarrationBrief(changeset));

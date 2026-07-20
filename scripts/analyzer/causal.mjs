@@ -1,5 +1,6 @@
 import { Node, SyntaxKind } from 'ts-morph';
 import { classifyKind } from './classify.mjs';
+import { unlimitedBudget } from './budget.mjs';
 
 function sfFor(project, repo, relPath) {
   return project.getSourceFile((f) => f.getFilePath().slice(repo.length + 1) === relPath);
@@ -12,10 +13,11 @@ function declFor(sf, symbol) {
 }
 
 // Referencing units: unit indices whose changed lines contain a reference to `decl`.
-function referencingUnits(decl, units, project, repo, selfIdx) {
+function referencingUnits(decl, units, project, repo, selfIdx, budget) {
   const hits = new Set();
-  if (!decl || typeof decl.findReferences !== 'function') return hits;
-  for (const r of decl.findReferences()) {
+  const refs = budget.refs(decl);
+  if (!refs) return hits; // budget exhausted → no causal links derived (partial)
+  for (const r of refs) {
     for (const ref of r.getReferences()) {
       if (ref.isDefinition()) continue;
       const node = ref.getNode();
@@ -32,7 +34,7 @@ function referencingUnits(decl, units, project, repo, selfIdx) {
   return hits;
 }
 
-export function assignCausality(units, project, repo) {
+export function assignCausality(units, project, repo, budget = unlimitedBudget()) {
   // stable order: file path, then first changed line
   const ordered = units
     .map((u, i) => ({ u, i }))
@@ -60,7 +62,7 @@ export function assignCausality(units, project, repo) {
     if (changes[i].kind !== 'signature') continue;
     const sf = sfFor(project, repo, changes[i].file);
     const decl = declFor(sf, changes[i].symbol);
-    const hits = referencingUnits(decl, ordered, project, repo, i);
+    const hits = referencingUnits(decl, ordered, project, repo, i, budget);
     for (const j of hits) {
       // don't turn another signature/new change into a derived callsite,
       // and leave test-file units to the inferred pass (tests follow, they don't cause)

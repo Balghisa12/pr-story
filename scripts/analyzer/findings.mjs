@@ -3,6 +3,7 @@ import { loadBaseProject } from './baseProject.mjs';
 import { fingerprint, diffContract } from './contract.mjs';
 import { classifyKind } from './classify.mjs';
 import { gitShowFile } from './git.mjs';
+import { unlimitedBudget } from './budget.mjs';
 
 export function relOf(repo, sf) { return sf.getFilePath().slice(repo.length + 1); }
 
@@ -135,31 +136,45 @@ function changedPathSet(ctx) {
   return new Set(ctx.fileDiffs.map((fd) => fd.path));
 }
 
+const MAX_TYPECHECK_FILES = 2000; // above this, a full-program typecheck is too costly — degrade
+
 export function detectUnupdatedCallers(ctx) {
   const { repo, changes, project, graph } = ctx;
+  const budget = ctx.budget ?? unlimitedBudget();
   const changedPaths = changedPathSet(ctx);
   const out = [];
 
+  const signatureChanges = changes.filter((c) => c.kind === 'signature');
+  if (signatureChanges.length === 0) return out; // nothing to check → skip the whole (costly) pass
+
   // Head-project diagnostics indexed by "relPath:line" (a new type error at a call site is a bug).
+  // A full-program typecheck is O(repo); skip it on very large projects (or when the budget is
+  // already spent) and fall back to the structural arity check (medium confidence).
   const diagAt = new Set();
-  for (const d of project.getPreEmitDiagnostics()) {
-    const sf = d.getSourceFile();
-    if (!sf) continue;
-    const rel = relOf(repo, sf);
-    const start = d.getStart();
-    if (typeof start !== 'number') continue;
-    const line = sf.getLineAndColumnAtPos(start).line;
-    diagAt.add(`${rel}:${line}`);
+  const tooBigToTypecheck = project.getSourceFiles().length > MAX_TYPECHECK_FILES;
+  if (!tooBigToTypecheck && !budget.exhausted()) {
+    for (const d of project.getPreEmitDiagnostics()) {
+      const sf = d.getSourceFile();
+      if (!sf) continue;
+      const rel = relOf(repo, sf);
+      const start = d.getStart();
+      if (typeof start !== 'number') continue;
+      const line = sf.getLineAndColumnAtPos(start).line;
+      diagAt.add(`${rel}:${line}`);
+    }
+  } else if (tooBigToTypecheck) {
+    console.error(`[analyze] skipping full typecheck for un-updated-caller detection (${project.getSourceFiles().length} files > ${MAX_TYPECHECK_FILES}); using structural arity check (medium confidence).`);
   }
 
-  for (const c of changes) {
-    if (c.kind !== 'signature') continue;
+  for (const c of signatureChanges) {
     const sf = sfForChange(ctx, c);
     const decl = declFor(sf, c.symbol);
-    if (!decl || typeof decl.findReferences !== 'function') continue;
+    if (!decl) continue;
     const expected = fingerprint(decl);
 
-    for (const r of decl.findReferences()) {
+    const refs = budget.refs(decl);
+    if (!refs) break; // budget exhausted → stop probing (partial)
+    for (const r of refs) {
       for (const ref of r.getReferences()) {
         if (ref.isDefinition()) continue;
         const node = ref.getNode();

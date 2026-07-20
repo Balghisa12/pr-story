@@ -1,4 +1,5 @@
 import { Node, SyntaxKind } from 'ts-morph';
+import { unlimitedBudget } from './budget.mjs';
 
 function rel(repo, sf) { return sf.getFilePath().slice(repo.length + 1); }
 
@@ -14,10 +15,11 @@ function enclosingFn(node) {
 }
 
 // Files (repo-relative) that reference `decl`, excluding its own file.
-function referencingFiles(decl, repo, ownFile) {
+function referencingFiles(decl, repo, ownFile, budget) {
   const files = new Set();
-  if (!decl || typeof decl.findReferences !== 'function') return files;
-  for (const r of decl.findReferences()) {
+  const refs = budget.refs(decl);
+  if (!refs) return files; // budget exhausted → treat as unknown (partial)
+  for (const r of refs) {
     for (const ref of r.getReferences()) {
       if (ref.isDefinition()) continue;
       const node = ref.getNode();
@@ -30,7 +32,7 @@ function referencingFiles(decl, repo, ownFile) {
 }
 
 // Which entry-point labels transitively reach `decl` (≤ maxHops), via caller walk.
-function reachingEntryPoints(decl, project, repo, entryPoints, maxHops = 6) {
+function reachingEntryPoints(decl, project, repo, entryPoints, budget, maxHops = 6) {
   const epByFn = new Map(); // "file#fn" -> [labels]
   for (const ep of entryPoints) {
     if (ep.fnName) {
@@ -57,8 +59,9 @@ function reachingEntryPoints(decl, project, repo, entryPoints, maxHops = 6) {
   for (let hop = 0; hop < maxHops && frontier.length; hop++) {
     const next = [];
     for (const d of frontier) {
-      if (!d || typeof d.findReferences !== 'function') continue;
-      for (const r of d.findReferences()) {
+      const refs = budget.refs(d);
+      if (!refs) return [...found]; // budget exhausted mid-walk → return what we have (partial)
+      for (const r of refs) {
         for (const ref of r.getReferences()) {
           if (ref.isDefinition()) continue;
           const node = ref.getNode();
@@ -88,7 +91,7 @@ function reachingEntryPoints(decl, project, repo, entryPoints, maxHops = 6) {
 function epFileRel(_project, _repo, ep) { return ep._fileRel; }       // set in computeReachability
 function routeHandlerName(_project, _repo, rh) { return rh._handlerName; }
 
-export function computeReachability(changes, project, repo, graph, entryPoints) {
+export function computeReachability(changes, project, repo, graph, entryPoints, budget = unlimitedBudget()) {
   // resolve fileRel + route handler name onto entry points once
   const idToPath = Object.fromEntries(Object.entries(graph.idMap).map(([p, id]) => [id, p]));
   for (const ep of entryPoints) {
@@ -97,12 +100,23 @@ export function computeReachability(changes, project, repo, graph, entryPoints) 
   }
 
   const perChange = {};
+  let processed = 0;
   for (const c of changes) {
+    // Budget guard: once exhausted, remaining changes get empty (valid) blast radius rather than
+    // spinning on findReferences over a huge program.
+    if (budget.exhausted()) {
+      perChange[c.id] = { impacted: [], entryPoints: [] };
+      continue;
+    }
     const sf = project.getSourceFile((f) => rel(repo, f) === c.file);
     const decl = declFor(sf, c.symbol);
-    const impacted = [...referencingFiles(decl, repo, c.file)].sort();
-    const eps = decl ? reachingEntryPoints(decl, project, repo, entryPoints).sort() : [];
+    const impacted = [...referencingFiles(decl, repo, c.file, budget)].sort();
+    const eps = decl ? reachingEntryPoints(decl, project, repo, entryPoints, budget).sort() : [];
     perChange[c.id] = { impacted, entryPoints: eps };
+    processed++;
+  }
+  if (budget.exhausted() && processed < changes.length) {
+    console.error(`[analyze] reachability partial: budget exhausted (${budget.reasons().join(', ')}) after ${processed}/${changes.length} changes; remaining blast radius left empty.`);
   }
 
   // per-file reach chains for entry-point files (simple: [entryFileId, ...calls chain to leaf])
