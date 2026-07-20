@@ -1,8 +1,27 @@
 {
   "name": "pr-walkthrough",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.2.0",
+  "description": "Grounded, visual PR review: what each change does, why, its blast radius, and the causal links — as a guided, chaptered walkthrough. Analyzer + MCP server + local web UI.",
   "type": "module",
+  "bin": {
+    "pr-walkthrough": "scripts/cli.mjs",
+    "pr-walkthrough-mcp": "scripts/mcp-server.mjs"
+  },
+  "files": [
+    "scripts/",
+    "schema/",
+    "ui/",
+    "README.md",
+    "!**/__tests__/**",
+    "!**/*.test.*",
+    "!**/*.sample.json",
+    "!**/ismain-probe.mjs",
+    "!scripts/verify-demo-build.mjs"
+  ],
+  "engines": { "node": ">=20" },
+  "keywords": ["code-review", "pull-request", "walkthrough", "mcp", "typescript", "ts-morph", "openhands", "claude-code"],
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/Balghisa12/pr-story.git" },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -12,7 +31,8 @@
     "analyze": "node scripts/analyze.mjs",
     "serve": "node scripts/serve.mjs",
     "mcp": "node scripts/mcp-server.mjs",
-    "plugin:validate": "claude plugin validate . --strict"
+    "plugin:validate": "claude plugin validate . --strict",
+    "prepublishOnly": "npm run build"
   },
   "comment": "dependencies = plugin RUNTIME (analyzer + MCP + merge, installed on install via the SessionStart hook with --omit=dev). Build-only packages (React, Vite, testing) live in devDependencies so the runtime install stays lean.",
   "dependencies": {
