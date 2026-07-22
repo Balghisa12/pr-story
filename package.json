@@ -1,6 +1,6 @@
 {
   "name": "pr-walkthrough",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Grounded, visual PR review: what each change does, why, its blast radius, and the causal links — as a guided, chaptered walkthrough. Analyzer + MCP server + local web UI.",
   "type": "module",
   "bin": {

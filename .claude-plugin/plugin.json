@@ -1,7 +1,7 @@
 {
   "name": "pr-walkthrough",
   "description": "Grounded, visual PR review: explains what each change does, why it exists, what it impacts, and the causal links between changes.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": {
     "name": "Hazim Benslimane"
   },
