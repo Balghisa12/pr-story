@@ -151,7 +151,11 @@ export function detectUnupdatedCallers(ctx) {
   // A full-program typecheck is O(repo); skip it on very large projects (or when the budget is
   // already spent) and fall back to the structural arity check (medium confidence).
   const diagAt = new Set();
-  const tooBigToTypecheck = project.getSourceFiles().length > MAX_TYPECHECK_FILES;
+  // Count only first-party files: the scoped loader's resolveSourceFileDependencies() pulls in
+  // node_modules .d.ts as tracked source files, which would otherwise inflate this past the
+  // threshold on a small change and falsely trip the fallback.
+  const firstPartyCount = project.getSourceFiles().filter((s) => !s.isInNodeModules()).length;
+  const tooBigToTypecheck = firstPartyCount > MAX_TYPECHECK_FILES;
   if (!tooBigToTypecheck && !budget.exhausted()) {
     for (const d of project.getPreEmitDiagnostics()) {
       const sf = d.getSourceFile();
@@ -163,7 +167,7 @@ export function detectUnupdatedCallers(ctx) {
       diagAt.add(`${rel}:${line}`);
     }
   } else if (tooBigToTypecheck) {
-    console.error(`[analyze] skipping full typecheck for un-updated-caller detection (${project.getSourceFiles().length} files > ${MAX_TYPECHECK_FILES}); using structural arity check (medium confidence).`);
+    console.error(`[analyze] skipping full typecheck for un-updated-caller detection (${firstPartyCount} files > ${MAX_TYPECHECK_FILES}); using structural arity check (medium confidence).`);
   }
 
   for (const c of signatureChanges) {

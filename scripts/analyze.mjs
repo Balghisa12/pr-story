@@ -2,7 +2,8 @@ import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { gitDiff, currentBranch, runGit } from './analyzer/git.mjs';
 import { parseDiff } from './analyzer/diff.mjs';
-import { loadProject } from './analyzer/project.mjs';
+import { loadProject, loadScopedProject } from './analyzer/project.mjs';
+import { listSourceFiles, buildImportGraph, interestingFiles } from './analyzer/scope.mjs';
 import { buildFileGraph } from './analyzer/fileGraph.mjs';
 import { extractChangeUnits } from './analyzer/changeUnits.mjs';
 import { assignCausality } from './analyzer/causal.mjs';
@@ -21,7 +22,31 @@ function defaultBase(repo, head) {
   return runGit(repo, ['rev-parse', `${head}~1`]).trim();
 }
 
-export function runAnalyzer({ repo, base, head = 'HEAD', out, write = true, prNumber = 0, timeoutMs, maxRefCalls }) {
+// Above this many source files, auto-scope the loaded project to the change's neighbourhood
+// instead of loading the whole repo. Smaller repos (incl. the test fixtures) load whole as before.
+const SCOPE_THRESHOLD = 800;
+
+// Choose whole-project vs scoped load. scope: 'auto' (default) | 'on' | 'off'. Falls back to the
+// whole project on any scoping error, or if the interesting set comes back empty.
+function loadProjectFor(repo, fileDiffs, scope) {
+  if (scope === 'off') return loadProject(repo);
+  try {
+    // Cheap file-count first; only build the import graph when we're actually going to scope.
+    if (scope === 'on' || listSourceFiles(repo).length > SCOPE_THRESHOLD) {
+      const graph = buildImportGraph(repo);
+      const { keep, total } = interestingFiles(repo, fileDiffs.map((fd) => fd.path), { graph });
+      if (keep.size > 0) {
+        console.error(`[analyze] scoped load: ${keep.size}/${total} files (change neighbourhood).`);
+        return loadScopedProject(repo, [...keep]);
+      }
+    }
+  } catch (e) {
+    console.error(`[analyze] scoping failed (${e?.message ?? e}); loading whole project.`);
+  }
+  return loadProject(repo);
+}
+
+export function runAnalyzer({ repo, base, head = 'HEAD', out, write = true, prNumber = 0, timeoutMs, maxRefCalls, scope = 'auto' }) {
   // Downstream path math (rel(repo, sourceFile)) assumes an absolute repo root; ts-morph
   // reports absolute paths, so a relative --repo (e.g. ".") would match nothing and silently
   // produce an empty changeset. Normalize to absolute up front.
@@ -35,7 +60,7 @@ export function runAnalyzer({ repo, base, head = 'HEAD', out, write = true, prNu
   const budget = makeBudget({ timeoutMs, maxRefCalls });
 
   const fileDiffs = parseDiff(gitDiff(repo, resolvedBase, resolvedHead));
-  const project = loadProject(repo);
+  const project = loadProjectFor(repo, fileDiffs, scope);
   const graph = buildFileGraph(project, repo);
   const units = extractChangeUnits(fileDiffs, project, repo);
   const changes = assignCausality(units, project, repo, budget);
@@ -70,10 +95,12 @@ function parseArgs(argv) {
 
 // CLI entry (only when run directly, not when imported by tests)
 if (isMain(import.meta.url)) {
-  const a = parseArgs(process.argv.slice(2));
-  if (!a.repo) { console.error('usage: node scripts/analyze.mjs --repo <path> [--base ref] [--head ref] [--out file] [--pr n] [--timeout sec] [--max-ref-calls n]'); process.exit(1); }
+  const raw = process.argv.slice(2);
+  const scope = raw.includes('--no-scope') ? 'off' : raw.includes('--scope') ? 'on' : 'auto';
+  const a = parseArgs(raw.filter((x) => x !== '--scope' && x !== '--no-scope'));
+  if (!a.repo) { console.error('usage: node scripts/analyze.mjs --repo <path> [--base ref] [--head ref] [--out file] [--pr n] [--timeout sec] [--max-ref-calls n] [--scope|--no-scope]'); process.exit(1); }
   const { changeset, out } = runAnalyzer({
-    repo: a.repo, base: a.base, head: a.head ?? 'HEAD', out: a.out, prNumber: Number(a.pr ?? 0), write: true,
+    repo: a.repo, base: a.base, head: a.head ?? 'HEAD', out: a.out, prNumber: Number(a.pr ?? 0), write: true, scope,
     timeoutMs: a.timeout ? Number(a.timeout) * 1000 : undefined,
     maxRefCalls: a['max-ref-calls'] ? Number(a['max-ref-calls']) : undefined,
   });

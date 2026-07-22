@@ -44,6 +44,7 @@ async function main() {
       if (!a.repo) throw new Error('usage: pr-walkthrough analyze --repo <path> [--base ref] [--head ref] [--out file] [--pr n] [--timeout sec] [--max-ref-calls n]');
       const { changeset, out } = runAnalyzer({
         repo: a.repo, base: a.base, head: a.head ?? 'HEAD', out: a.out, prNumber: Number(a.pr ?? 0), write: true,
+        scope: a['no-scope'] ? 'off' : a.scope ? 'on' : 'auto',
         timeoutMs: a.timeout ? Number(a.timeout) * 1000 : undefined,
         maxRefCalls: a['max-ref-calls'] ? Number(a['max-ref-calls']) : undefined,
       });
