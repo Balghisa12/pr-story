@@ -9,7 +9,10 @@ import { runGit } from './git.mjs';
 // import-graph scan (parse import/export specifiers only, no type-checking), so it's fast and
 // low-memory even on a huge repo.
 
-const SOURCE_GLOBS = ['*.ts', '*.tsx', '*.mts', '*.cts', '*.js', '*.jsx', '*.mjs', '*.cjs'];
+// TypeScript sources only — the analyzer is TS-first, and the whole-project (tsconfig) path only
+// ever loads TS files. Including .js/.mjs here would add files the tsconfig doesn't compile, which
+// makes ts-morph's findReferences throw ("Could not find source file"). Keep scoping consistent.
+const SOURCE_GLOBS = ['*.ts', '*.tsx', '*.mts', '*.cts'];
 
 // Tracked source files (repo-relative). git ls-files is fast and already skips node_modules/ignored.
 export function listSourceFiles(repo) {
